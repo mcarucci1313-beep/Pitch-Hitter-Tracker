@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Savannah State: orange, royal blue, light grey, dark grey, black, white */
+    --orange:#F47920; --orange-dk:#C2410C; --orange-lt:#FFB27A;
+    --blue:#2350D8; --blue-lt:#8DA8FF;
+    --lgrey:#C9CDD3; --dgrey:#3F4248;
+    --bg:#0B0B0C; --panel:#18191C; --panel2:#232529; --line:#34373D;
+    --text:#FFFFFF; --muted:#A9AEB6; --chalk:#FFFFFF; --accent:var(--orange);
+    --ball:var(--blue); --strike:var(--orange); --foul:var(--lgrey); --play:#FFFFFF; --hbp:var(--dgrey);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:15px}
+  .wrap{max-width:820px;margin:0 auto;padding:14px 12px 70px}
+  h1{font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.04em;font-size:26px;margin:0;text-transform:uppercase}
+  h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.06em;font-size:15px;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:20px;margin:0;letter-spacing:.02em}
+  a{color:var(--blue-lt)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;padding-bottom:10px;border-bottom:3px solid var(--orange);box-shadow:0 3px 0 var(--blue)}
+  .nav{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
+  .tab.on{background:var(--orange);color:#0B0B0C;border-color:var(--orange);font-weight:600}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  input[type=text],input[type=date],select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font:inherit;width:100%}
+  textarea{min-height:56px;resize:vertical}
+  label.f{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;font-size:12px;color:var(--muted)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:var(--panel2);border:none;color:var(--muted);padding:10px 13px;font:inherit;cursor:pointer}
+  .seg button.on{background:var(--blue);color:#fff;font-weight:600}
+  .note{font-size:12px;color:var(--muted)}
+  .warn{background:#2A1808;border:1px solid #8A4A14;color:var(--orange-lt);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+  .cell{background:#0B0B0C;border:1px solid var(--line);border-radius:10px;padding:8px 4px}
+  .cell .lbl{font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+  .cell .num{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:42px;line-height:1;color:#fff}
+  .dots{display:flex;justify-content:center;gap:5px;margin-top:5px;min-height:12px}
+  .dot{width:11px;height:11px;border-radius:50%;border:2px solid var(--line)}
+  .dot.on.b{background:var(--ball);border-color:var(--ball)}
+  .dot.on.s{background:var(--strike);border-color:var(--strike)}
+  .scout{margin-top:10px;background:var(--panel2);border-radius:8px;padding:9px 11px;font-size:13px}
+  .scout b{color:var(--chalk)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .chip.sel{background:var(--orange);color:#0B0B0C;border-color:var(--orange);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .btn{border:none;border-radius:10px;padding:14px 6px;font:inherit;font-weight:600;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;justify-content:center}
+  .btn small{font-weight:400;font-size:11px;opacity:.85}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .b-ball{background:var(--blue);color:#fff} .b-strike{background:var(--orange);color:#0B0B0C} .b-swing{background:var(--orange-dk);color:#fff}
+  .b-foul{background:var(--lgrey);color:#0B0B0C} .b-play{background:#fff;color:#0B0B0C} .b-hbp{background:var(--dgrey);color:#fff;border:1px solid var(--lgrey)}
+  .ghost{background:transparent;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+  .ghost:hover{border-color:var(--muted)}
+  .ghost:disabled{opacity:.4;cursor:not-allowed}
+  .ghost.danger{color:var(--orange-lt)}
+  .primary{background:var(--orange);color:#0B0B0C;border:none;border-radius:8px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+  .primary:disabled{opacity:.5}
+  .gbtn{background:var(--blue);color:#fff}
+
+  .seq{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+  .p{display:flex;flex-wrap:wrap;max-width:100%;align-items:center;gap:6px;background:var(--panel2);border-radius:8px;padding:5px 8px;font-size:12px;border-left:4px solid var(--line)}
+  .p .n{color:var(--muted);font-weight:600}
+  .p.ball{border-color:var(--blue)} .p.called{border-color:var(--orange)} .p.swinging{border-color:var(--orange-dk)} .p.foul{border-color:var(--foul)} .p.inplay{border-color:var(--play)} .p.hbp{border-color:#6B6F77}
+  .empty{color:var(--muted);font-size:13px}
+
+  .banner{background:linear-gradient(90deg,#14245E,var(--panel));border:1px solid var(--blue);border-left:5px solid var(--orange);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .banner .big{font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:700;text-transform:uppercase}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:100%;max-width:440px}
+  .sheet h3{text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+  .res{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:12px 4px;font:inherit;font-weight:600;cursor:pointer}
+  .res.hit{border-color:var(--orange)}
+  .ptype{padding:16px 4px;font-size:15px}
+  .ptype:active{background:var(--orange);color:#0B0B0C}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:10px 0}
+  .stat{background:var(--panel2);border-radius:8px;padding:7px;text-align:center}
+  .stat .v{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700}
+  .stat .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted);word-break:break-word}
+  .tblwrap{overflow-x:auto}
+  .card{background:var(--panel2);border-radius:10px;padding:12px;margin-bottom:10px}
+  .card .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .tag{display:inline-block;background:#0B0B0C;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:12px;margin:2px 4px 2px 0}
+  .tag.hit{border-color:var(--orange);color:var(--orange-lt)} .tag.k{border-color:var(--blue);color:var(--blue-lt)} .tag.bb{border-color:var(--lgrey);color:var(--lgrey)}
+  .gamecard{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .live{color:var(--orange);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+  .stepper{display:flex;align-items:center;gap:6px}
+  .stepper button{width:36px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:18px;cursor:pointer}
+  .stepper span{font-family:"Barlow Condensed",sans-serif;font-size:26px;font-weight:700;min-width:28px;text-align:center}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--orange);color:#0B0B0C;padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast.show{opacity:1}
+  @media (max-width:540px){ .board{grid-template-columns:repeat(2,1fr)} .cell .num{font-size:36px} }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- constants ---------- */
+const TYPES = ["4-Seam FB","2-Seam FB","Cutter","Sinker","Curveball","Slider","Sweeper","Changeup","Splitter","Knuckleball","Other"];
+const ABBR = {"4-Seam FB":"FF","2-Seam FB":"FT","Cutter":"FC","Sinker":"SI","Curveball":"CU","Slider":"SL","Sweeper":"SW","Changeup":"CH","Splitter":"FS","Knuckleball":"KN","Other":"OT"};
+const OUT_LABEL = {ball:"Ball",called:"Called strike",swinging:"Swinging strike",foul:"Foul",inplay:"In play",hbp:"Hit by pitch"};
+const OUT_CODE  = {ball:"B",called:"C",swinging:"S",foul:"F",inplay:"X",hbp:"H"};
+const SWUNG = {ball:false,called:false,swinging:true,foul:true,inplay:true,hbp:false};
+const HITS = ["Single","Double","Triple","Home run"];
+const PLAY_RESULTS = ["Single","Double","Triple","Home run","Groundout","Flyout","Lineout","Pop out","Reached on error","Fielder's choice","Double play","Sac fly","Sac bunt"];
+const END_RESULTS = ["Intentional walk","Catcher's interference","Runner out (inning over)","Batter out (other)","Other"];
+const OFFLINE = window.PT_OFFLINE === true; // set only in the downloadable offline build
+const LOCAL_KEY = OFFLINE ? "pitchTracker.offline.v1" : "pitchTracker.v2";
+const DEFAULT_PITCHERS = ["Jackson Austin","Yannick Butler","Bynton Edge","DJ Edwards","Brayan Garre","Jordan Jackson","Sean Jackson","Josh Krutchik","Adam Lafontaine","Jayden Smith","Tyriq Snead","Mason Steele","Aiden Stewart","Trayvon Taylor","Brayden Thomas","Demetrous Warren"];
+const XFER_PREFIX = "PITCHTRACKER1:";
+const GAMES_FOLDER_ID = "1WKMGe8sR1dq1wP3Opr_KARQy2E79str8"; // Google Drive: Savannah State › Games
+const GAMES_FOLDER_URL = "https://drive.google.com/drive/folders/" + GAMES_FOLDER_ID;
+
+/* ---------- state ---------- */
+const S = { games:{}, roster:{pitchers:[]}, view:"games", gameId:null, tab:"track", selType:null,
+  modal:null, banner:null, confirm:null, scoutOpp:"", exp:null, syncNote:"", loaded:false, mode:"local" };
+let db = null, mcp = null, loadTimer = null;
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s ?? "").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm = s => String(s||"").trim().toLowerCase().replace(/\s+/g," ");
+const pct = (a,b) => b ? Math.round(a/b*100)+"%" : "–";
+const today = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const fmtDate = s => { if(!s) return ""; const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}); };
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1700); }
+const newId = () => "g" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+/* ---------- storage: shared db when available, this browser otherwise ---------- */
+function loadLocal(){ try{ const s=JSON.parse(localStorage.getItem(LOCAL_KEY)||"null"); if(s){ S.games=s.games||{}; S.roster=s.roster||{pitchers:[]}; } }catch(e){} }
+function saveLocal(){ if(S.mode!=="local") return; try{ localStorage.setItem(LOCAL_KEY, JSON.stringify({games:S.games, roster:S.roster})); }catch(e){} }
+function rememberUi(){ try{ localStorage.setItem(LOCAL_KEY+".ui", JSON.stringify({gameId:S.gameId, view:S.view})); }catch(e){} }
+
+const dirty = new Set(), writing = {}, timers = {};
+function saveGame(id){
+  if(S.mode==="local"){ saveLocal(); return; }
+  dirty.add(id); clearTimeout(timers[id]); timers[id] = setTimeout(()=>flush(id), 500);
+}
+async function flush(id){
+  if(writing[id]){ writing[id].again = true; return; }
+  writing[id] = {again:false};
+  try{
+    const g = S.games[id];
+    if(g){ const body = clone(g); delete body.id; await db.collection("games").doc(id).set(body); }
+    S.syncNote = "";
+  }catch(e){
+    S.syncNote = e.code==="quota_exceeded" ? "Storage is full. Delete some old games to keep saving."
+      : e.code==="invalid_argument" ? "You can view these games but don't have permission to change them."
+      : "A change didn't save yet. It will try again on your next pitch.";
+    render();
+  }
+  const again = writing[id].again; delete writing[id];
+  if(again) flush(id); else dirty.delete(id);
+}
+let rosterWriting = Promise.resolve();
+function saveRoster(){
+  if(S.mode==="local"){ saveLocal(); return; }
+  const body = clone(S.roster);
+  rosterWriting = rosterWriting.then(()=>db.doc("settings/roster").set(body)).catch(()=>{ S.syncNote="Couldn't save the pitcher list."; render(); });
+}
+
+function subscribe(){
+  loadTimer = setTimeout(()=>{ if(!S.loaded){ S.syncNote = "Saved games can't be reached yet. You can keep tracking; it will catch up."; render(); } }, 10000);
+  db.collection("games").onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){ clearTimeout(loadTimer); S.loaded = true; if(S.syncNote.startsWith("Saved games can't")) S.syncNote=""; }
+    const next = {};
+    snap.docs.forEach(d=>{
+      next[d.id] = (dirty.has(d.id) && S.games[d.id]) ? S.games[d.id] : Object.assign(clone(d.data()), {id:d.id});
+    });
+    for(const id of dirty) if(!next[id] && S.games[id]) next[id] = S.games[id];
+    S.games = next; render();
+  }, err=>{ clearTimeout(loadTimer); S.syncNote = "Saved games are unavailable right now. Reopen the page to try again."; render(); });
+  db.doc("settings/roster").onSnapshot(snap=>{
+    if(snap.exists){ const r = clone(snap.data()); S.roster = {pitchers: r.pitchers||[]}; render(); }
+  }, ()=>{});
+}
+
+async function initBackends(){
+  if(OFFLINE || !(window.claude && typeof claude.use === "function")){ return; }
+  try{ db = await claude.use("db"); }catch(e){ db = null; }
+  if(db){ S.mode = "db"; S.games = {}; S.loaded = false; subscribe(); }
+  try{ mcp = await claude.use("mcp"); }catch(e){ mcp = null; }
+  render();
+}
+
+/* ---------- game logic ---------- */
+function count(pitches){
+  let b=0,s=0;
+  for(const p of pitches){
+    if(p.o==="ball") b++;
+    else if(p.o==="called"||p.o==="swinging") s++;
+    else if(p.o==="foul" && s<2) s++;
+  }
+  return {b,s};
+}
+const G = () => S.games[S.gameId];
+function newGame(date, opponent, site){
+  const id = newId();
+  S.games[id] = { id, date, opponent: opponent.trim() || "Opponent", site, status:"live", createdAt: Date.now(),
+    atBats: [], cur: {inning:1, pitcher: S.roster.pitchers[0]||"", hitter:"", bats:"R", pitches:[]}, hitterNotes:{}, doc:null };
+  saveGame(id); openGame(id);
+}
+function openGame(id){ S.gameId=id; S.view="game"; S.tab="track"; S.banner=null; S.exp=null; rememberUi(); render(); window.scrollTo(0,0); }
+
+function logPitch(o){
+  const g = G(); if(!g) return;
+  const c = count(g.cur.pitches);
+  const pitch = {o, t:S.selType, swung:SWUNG[o], cnt:`${c.b}-${c.s}`}; if(S.pendingLoc) pitch.l = S.pendingLoc;
+  g.cur.pitches.push(pitch);
+  S.selType = null; S.pendingLoc = null; S.banner = null; S.modal = null;
+  const n = count(g.cur.pitches);
+  if(o==="inplay"){ S.modal="play"; saveGame(g.id); render(); return; }
+  if(o==="hbp") return finishAB("Hit by pitch");
+  if(n.b>=4) return finishAB("Walk");
+  if(n.s>=3) return finishAB(o==="called" ? "Strikeout (looking)" : "Strikeout (swinging)");
+  saveGame(g.id); render();
+}
+function finishAB(result, loc, extra){
+  const g = G(); S.modal = null;
+  const c = g.cur;
+  const ab = { inning:c.inning, pitcher:c.pitcher||"Unknown", hitter:c.hitter.trim()||`Hitter ${g.atBats.length+1}`, bats:c.bats,
+    pitches:c.pitches.slice(), result, final: count(c.pitches) };
+  if(loc) ab.loc = loc;
+  if(extra){ Object.assign(ab, extra); }
+  if(S.hard && result===S.playPick) ab.hard = true;
+  S.playPick = null; S.spot = null; S.fielder = null; S.hard = false;
+  g.atBats.push(ab);
+  g.cur = {inning:c.inning, pitcher:c.pitcher, hitter:"", bats:"R", pitches:[]};
+  S.banner = ab;
+  saveGame(g.id); render();
+}
+function undo(){
+  const g = G(); if(!g) return;
+  if(g.cur.pitches.length){ g.cur.pitches.pop(); }
+  else if(g.atBats.length){
+    const ab = g.atBats.pop();
+    g.cur = {inning:ab.inning, pitcher:ab.pitcher==="Unknown"?"":ab.pitcher, hitter:/^Hitter \d+$/.test(ab.hitter)?"":ab.hitter, bats:ab.bats, pitches:ab.pitches.slice(0,-1)};
+  } else return;
+  S.banner = null; saveGame(g.id); render(); toast("Last pitch undone");
+}
+
+/* ---------- stats ---------- */
+const isStrike = o => o!=="ball" && o!=="hbp";
+const isK = r => r.startsWith("Strikeout");
+const isBB = r => r==="Walk" || r==="Intentional walk";
+function gameABs(g, includeCur){
+  const list = g.atBats.map(a=>Object.assign({}, a, {gameId:g.id, date:g.date, opponent:g.opponent}));
+  if(includeCur && g.cur.pitches.length) list.push({inning:g.cur.inning, pitcher:g.cur.pitcher||"Unknown", hitter:g.cur.hitter||"(current)", bats:g.cur.bats, pitches:g.cur.pitches, result:null, gameId:g.id});
+  return list;
+}
+function byType(ps){
+  const m = {};
+  ps.forEach(p=>{ const k=p.t||"Not set"; const r = m[k] = m[k]||{n:0,str:0,sw:0,wh:0,inp:0}; r.n++; if(isStrike(p.o)) r.str++; if(p.swung) r.sw++; if(p.o==="swinging") r.wh++; if(p.o==="inplay") r.inp++; });
+  return Object.entries(m).sort((a,b)=>b[1].n-a[1].n);
+}
+function pitcherLine(abs){
+  const ps = abs.flatMap(a=>a.pitches), done = abs.filter(a=>a.result);
+  const sw = ps.filter(p=>p.swung).length, wh = ps.filter(p=>p.o==="swinging").length;
+  return { n:ps.length, str:ps.filter(p=>isStrike(p.o)).length, balls:ps.filter(p=>!isStrike(p.o)).length,
+    fps: done.filter(a=>a.pitches[0] && isStrike(a.pitches[0].o)).length, bf:done.length, sw, wh,
+    called: ps.filter(p=>p.o==="called").length,
+    K: done.filter(a=>isK(a.result)).length, BB: done.filter(a=>isBB(a.result)).length,
+    HBP: done.filter(a=>a.result==="Hit by pitch").length, H: done.filter(a=>HITS.includes(a.result)).length, hard: done.filter(a=>a.hard).length, ps };
+}
+function hitterLine(abs){
+  const ps = abs.flatMap(a=>a.pitches), done = abs.filter(a=>a.result);
+  const sw = ps.filter(p=>p.swung).length;
+  return { pa:done.length, n:ps.length, sw, wh:ps.filter(p=>p.o==="swinging").length, fouls:ps.filter(p=>p.o==="foul").length,
+    fpSw: done.filter(a=>a.pitches[0] && a.pitches[0].swung).length,
+    takenStrikes: ps.filter(p=>p.o==="called").length,
+    H: done.filter(a=>HITS.includes(a.result)).length, K: done.filter(a=>isK(a.result)).length, BB: done.filter(a=>isBB(a.result)).length, hard: done.filter(a=>a.hard).length, ps, done };
+}
+function seqString(ps){ return ps.map(p=>OUT_CODE[p.o]+(p.t?`(${ABBR[p.t]||p.t})`:"")).join(" "); }
+function seqWords(ps){ return ps.map((p,i)=>`${i+1}. ${p.t||"Pitch"} – ${OUT_LABEL[p.o].toLowerCase()} (${p.cnt})`).join("; "); }
+
+/* ---------- pitch location (catcher's view) ---------- */
+const ZX0=75, ZX1=225, ZY0=70, ZY1=250; // strike zone box inside a 300x330 frame
+function zoneOf(l){ if(!l) return null; const [x,y]=l;
+  if(x>=ZX0 && x<=ZX1 && y>=ZY0 && y<=ZY1){ const c=Math.min(2,Math.floor((x-ZX0)/50)), r=Math.min(2,Math.floor((y-ZY0)/60)); return {zone:r*3+c+1}; }
+  return {v: y<ZY0?"U": y>ZY1?"D":"", h: x<ZX0?"L": x>ZX1?"R":""}; }
+// left of the plate from the catcher is inside to a righty, away to a lefty
+function sideWord(h,bats,short){ if(!h) return ""; const inside = bats==="L" ? h==="R" : h==="L"; return short ? (inside?"N":"A") : (inside?"in":"away"); }
+const ZONE_NAMES = ["up & in","up","up & away","middle-in","middle","middle-away","down & in","down","down & away"];
+function locLabel(p,bats){ const z=zoneOf(p.l); if(!z) return "";
+  if(z.zone){ const r=Math.floor((z.zone-1)/3), c=(z.zone-1)%3; const lr = c===1?"": sideWord(c===0?"L":"R",bats);
+    return `zone ${z.zone} (${[["up","middle","down"][r], lr].filter(Boolean).join(" & ").replace(/^middle & /,"middle-")||"middle"})`; }
+  return "ball " + [z.v==="U"?"up":z.v==="D"?"down":"", sideWord(z.h,bats)].filter(Boolean).join(" & "); }
+function locCode(p,bats){ const z=zoneOf(p.l); if(!z) return ""; if(z.zone) return String(z.zone); return (z.v||"") + (z.h?sideWord(z.h,bats,true):""); }
+function zoneFrame(bats, showNums){
+  let h = `<rect x="0" y="0" width="300" height="330" fill="#141518"/>${showNums?`
+    <text x="150" y="22" text-anchor="middle" fill="#6B6F77" font-size="13" font-family="Arial">OUT OF ZONE — tap anywhere out here</text>`:""}`;
+  const box = (x,lab)=>`<rect x="${x}" y="80" width="40" height="160" rx="6" fill="none" stroke="#6B6F77" stroke-dasharray="4 4"/><text x="${x+20}" y="166" text-anchor="middle" fill="#6B6F77" font-size="14" font-family="Arial" font-weight="bold">${lab}</text>`;
+  if(bats!=="L") h += box(8,"RHB"); if(bats==="L"||bats==="S") h += box(252,"LHB");
+  for(let r=0;r<3;r++) for(let c=0;c<3;c++){ const x=ZX0+c*50, y=ZY0+r*60;
+    h += `<rect x="${x}" y="${y}" width="50" height="60" fill="#2A2C31" stroke="#F47920" stroke-width="2"/>`;
+    if(showNums) h += `<text x="${x+25}" y="${y+38}" text-anchor="middle" fill="#6B6F77" font-size="20" font-family="Arial" font-weight="bold">${r*3+c+1}</text>`; }
+  h += `<polygon points="120,282 180,282 180,296 150,314 120,296" fill="#FFFFFF" opacity=".85"/>
+    <text x="150" y="327" text-anchor="middle" fill="#6B6F77" font-size="11" font-family="Arial">catcher's view</text>`;
+  return h;
+}
+const LOC_COL = {ball:"#2350D8", called:"#F47920", swinging:"#C2410C", foul:"#C9CDD3", inplay:"#FFFFFF", hbp:"#6B6F77"};
+const TYPE_COL = {"4-Seam FB":"#F47920","2-Seam FB":"#FFB27A","Sinker":"#B45309","Cutter":"#FACC15","Curveball":"#2350D8","Slider":"#8DA8FF","Sweeper":"#2DD4BF","Changeup":"#22C55E","Splitter":"#C084FC","Knuckleball":"#F472B6","Other":"#9CA3AF"};
+const TYPE_COL_PAPER = {"2-Seam FB":"#E07B2E","Slider":"#4F6FD8","Cutter":"#B88A00","Other":"#6B7280","Sweeper":"#0F9F8F"};
+const typeCol = (t, onWhite) => (onWhite && TYPE_COL_PAPER[t]) || TYPE_COL[t] || (onWhite ? "#000000" : "#FFFFFF");
+function isLight(hex){ const n=parseInt(hex.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 150; }
+// shape = outcome, color = pitch type, number = order in the at-bat
+function markerSvg(p, n, x, y, bg){
+  const col = typeCol(p.t), txt = isLight(col) ? "#0B0B0C" : "#FFFFFF", R = 12;
+  let shape, tc = txt, ty = y + 4.5;
+  switch(p.o){
+    case "ball":     shape = `<circle cx="${x}" cy="${y}" r="${R}" fill="${bg}" stroke="${col}" stroke-width="3"/>`; tc = col; break;
+    case "foul":     shape = `<circle cx="${x}" cy="${y}" r="${R}" fill="${bg}" stroke="${col}" stroke-width="3" stroke-dasharray="5 3"/>`; tc = col; break;
+    case "called":   shape = `<circle cx="${x}" cy="${y}" r="${R}" fill="${col}"/>`; break;
+    case "swinging": shape = `<rect x="${x-R}" y="${y-R}" width="${2*R}" height="${2*R}" rx="2" fill="${col}"/>`; break;
+    case "inplay":   shape = `<polygon points="${x},${y-15} ${x+14},${y+10} ${x-14},${y+10}" fill="${col}"/>`; ty = y + 7; break;
+    default:         shape = `<rect x="${x-R}" y="${y-R}" width="${2*R}" height="${2*R}" rx="2" fill="${bg}" stroke="${col}" stroke-width="3"/>`; tc = col;
+  }
+  return `<g>${shape}<text x="${x}" y="${ty}" text-anchor="middle" font-size="13" font-weight="bold" font-family="Arial" fill="${tc}">${n}</text><title>${esc(`${n}. ${p.t||"Pitch"} — ${OUT_LABEL[p.o]}`)}</title></g>`;
+}
+const numberAll = abs => abs.flatMap(a=>a.pitches.map((p,i)=>({p, n:i+1})));
+const numberOne = ps => ps.map((p,i)=>({p, n:i+1}));
+function shapeKey(){
+  const s = (inner)=>`<svg viewBox="-14 -16 28 30" width="16" height="16" style="vertical-align:-3px">${inner}</svg>`, c="#C9CDD3", bg="#18191C";
+  return `${s(`<circle r="11" fill="${bg}" stroke="${c}" stroke-width="3"/>`)} ball &nbsp;${s(`<circle r="11" fill="${c}"/>`)} called &nbsp;${s(`<circle r="11" fill="${bg}" stroke="${c}" stroke-width="3" stroke-dasharray="5 3"/>`)} foul &nbsp;${s(`<rect x="-11" y="-11" width="22" height="22" fill="${c}"/>`)} swing &amp; miss &nbsp;${s(`<polygon points="0,-14 13,10 -13,10" fill="${c}"/>`)} in play &nbsp;${s(`<rect x="-11" y="-11" width="22" height="22" fill="${bg}" stroke="${c}" stroke-width="3"/>`)} HBP`;
+}
+function typeKey(list){ const ts=[...new Set(list.map(o=>o.p.t||"Not set"))]; return ts.map(t=>`<span style="color:${t==="Not set"?"#FFFFFF":typeCol(t)}">■</span> ${esc(t)}`).join(" &nbsp;"); }
+function zonePlot(list, bats, maxW, compact){
+  const pts = list.filter(o=>o.p.l); if(!pts.length) return "";
+  return `<div style="margin-top:8px"><svg viewBox="0 0 300 330" style="width:100%;max-width:${maxW||240}px;display:block;border-radius:10px">${zoneFrame(bats,false)}${
+    pts.map(o=>markerSvg(o.p, o.n, o.p.l[0], o.p.l[1], "#141518")).join("")}</svg>
+    ${compact?"":`<div class="note" style="margin-top:6px;line-height:1.8">${shapeKey()}<br>${typeKey(pts)}</div>`}</div>`;
+}
+// same chart as a picture for the Google Doc
+function zonePng(ps, bats){
+  try{
+    // crop to the area around the zone so markers print large
+    const X0=25, Y0=12, VW=250, VH=300, k=1.2, c=document.createElement("canvas"); c.width=VW*k; c.height=VH*k; const x=c.getContext("2d");
+    x.scale(k,k); x.translate(-X0,-Y0); x.fillStyle="#F2F3F5"; x.fillRect(X0,Y0,VW,VH);
+    for(let r=0;r<3;r++) for(let cc=0;cc<3;cc++){ x.fillStyle="#FFFFFF"; x.fillRect(ZX0+cc*50,ZY0+r*60,50,60); x.strokeStyle="#000"; x.lineWidth=2.5; x.strokeRect(ZX0+cc*50,ZY0+r*60,50,60); }
+    x.fillStyle="#000"; x.beginPath(); [[125,284],[175,284],[175,295],[150,309],[125,295]].forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q)); x.closePath(); x.fill();
+    x.font="bold 18px Arial"; x.fillStyle="#6B6F77"; x.textAlign="center";
+    if(bats!=="L") x.fillText("R",42,165); if(bats==="L"||bats==="S") x.fillText("L",258,165);
+    ps.forEach((p,i)=>{ if(!p.l) return; const px=Math.max(X0+19,Math.min(X0+VW-19,p.l[0])), py=Math.max(Y0+19,Math.min(Y0+VH-19,p.l[1]));
+      const col=typeCol(p.t,true), R=17; let tc = isLight(col)?"#000":"#FFF";
+      x.setLineDash([]); x.lineWidth=4; x.strokeStyle=col; x.fillStyle=col;
+      if(p.o==="ball"||p.o==="foul"){ if(p.o==="foul") x.setLineDash([7,5]); x.beginPath(); x.arc(px,py,R,0,2*Math.PI); x.fillStyle="#FFF"; x.fill(); x.stroke(); tc=col; }
+      else if(p.o==="called"){ x.beginPath(); x.arc(px,py,R,0,2*Math.PI); x.fill(); }
+      else if(p.o==="swinging"){ x.fillRect(px-R,py-R,2*R,2*R); }
+      else if(p.o==="inplay"){ x.beginPath(); x.moveTo(px,py-21); x.lineTo(px+20,py+14); x.lineTo(px-20,py+14); x.closePath(); x.fill(); }
+      else { x.fillStyle="#FFF"; x.fillRect(px-R,py-R,2*R,2*R); x.strokeRect(px-R,py-R,2*R,2*R); tc=col; }
+      x.setLineDash([]); x.fillStyle=tc; x.font="bold 20px Arial"; x.fillText(String(i+1), px, py+(p.o==="inplay"?10:7));
+    });
+    return c.toDataURL("image/png");
+  }catch(e){ return ""; }
+}
+function pitchList(ps, bats){
+  return `<div class="seq" style="margin-top:6px">${ps.map((p,i)=>
+    `<div class="p ${p.o}"><span class="n" style="background:${typeCol(p.t)};color:${isLight(typeCol(p.t))?"#0B0B0C":"#fff"};border-radius:4px;padding:0 5px">${i+1}</span><b>${esc(p.t||"Type not set")}</b> · ${OUT_LABEL[p.o]}${p.l?` · <span style="color:var(--orange-lt)">${esc(locLabel(p,bats))}</span>`:""}<span style="color:var(--muted)">(${p.cnt})</span></div>`).join("")}</div>`;
+}
+function abBlock(a, showDate){
+  return `<div style="border-top:1px solid var(--line);padding:10px 0 4px">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px">
+      <span>${showDate?`<b>${esc(fmtDate(a.date))}</b> · `:""}Inning ${a.inning} · vs ${esc(a.pitcher)}</span>
+      <span>${resultTag(a)} <span class="note">${a.pitches.length} pitch${a.pitches.length===1?"":"es"}</span></span>
+    </div>${a.pitches.some(p=>p.l)?`<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:0 0 150px">${zonePlot(numberOne(a.pitches), a.bats, 150, true)}</div><div style="flex:1;min-width:180px">${pitchList(a.pitches, a.bats)}</div></div>`:pitchList(a.pitches, a.bats)}</div>`;
+}
+
+/* ---------- field / spray chart ---------- */
+const FS = Math.SQRT1_2, FR = 200;
+const POS_XY = {LF:[68,142],CF:[150,104],RF:[232,142],"3B":[110,222],SS:[127,198],"2B":[173,198],"1B":[190,222],P:[150,236],C:[150,288]};
+function fieldBase(){
+  const lp=[150-FR*FS,280-FR*FS], rp=[150+FR*FS,280-FR*FS], ip=105;
+  return `<rect x="0" y="60" width="300" height="240" fill="#141518"/>
+    <path d="M150 280 L${lp[0]} ${lp[1]} A${FR} ${FR} 0 0 1 ${rp[0]} ${rp[1]} Z" fill="#2A2C31"/>
+    <path d="M${lp[0]} ${lp[1]} A${FR} ${FR} 0 0 1 ${rp[0]} ${rp[1]}" fill="none" stroke="#F47920" stroke-width="2.5"/>
+    <path d="M150 280 L${150-ip*FS} ${280-ip*FS} A${ip} ${ip} 0 0 1 ${150+ip*FS} ${280-ip*FS} Z" fill="#45484F"/>
+    <polygon points="150,266 186,230 150,194 114,230" fill="#2A2C31"/>
+    <circle cx="150" cy="233" r="7" fill="#5C6068"/>
+    <line x1="150" y1="280" x2="${lp[0]}" y2="${lp[1]}" stroke="#fff" stroke-width="1.5"/>
+    <line x1="150" y1="280" x2="${rp[0]}" y2="${rp[1]}" stroke="#fff" stroke-width="1.5"/>
+    ${[[199.5,230.5],[150,181],[100.5,230.5]].map(([x,y])=>`<rect x="${x-3.5}" y="${y-3.5}" width="7" height="7" fill="#fff" transform="rotate(45 ${x} ${y})"/>`).join("")}
+    <polygon points="146,279 154,279 154,283 150,286 146,283" fill="#fff"/>`;
+}
+function spotFor(a){ if(a.spot) return [a.spot.x,a.spot.y]; if(a.loc && POS_XY[a.loc]) return POS_XY[a.loc]; return null; }
+function dotColor(a){ return HITS.includes(a.result) ? "#F47920" : (a.result==="Reached on error"||a.result==="Fielder's choice") ? "#4F7BFF" : "#FFFFFF"; }
+function sprayChart(abs, maxW){
+  const pts = abs.map(a=>({a, xy:spotFor(a)})).filter(p=>p.xy);
+  if(!pts.length) return "";
+  return `<div style="margin-top:8px"><svg viewBox="0 60 300 240" style="width:100%;max-width:${maxW||300}px;display:block;border-radius:10px">${fieldBase()}${
+    pts.map(p=>`<circle cx="${p.xy[0]}" cy="${p.xy[1]}" r="${p.a.hard?8:6}" fill="${dotColor(p.a)}" stroke="${p.a.hard?"#FF3B30":"#0B0B0C"}" stroke-width="${p.a.hard?3:1.5}"${p.a.spot?"":' fill-opacity=".55"'}><title>${esc(resLabel(p.a))}</title></circle>`).join("")}</svg>
+    <div class="note" style="margin-top:4px"><span style="color:#F47920">●</span> hit &nbsp;<span style="color:#FFFFFF">●</span> out &nbsp;<span style="color:#4F7BFF">●</span> error / FC &nbsp;<span style="color:#FF3B30">◉</span> red ring = hard hit</div></div>`;
+}
+function placeFromSpot(x,y){
+  const dx=x-150, dy=280-y, d=Math.hypot(dx,dy), th=Math.atan2(dx,dy)*180/Math.PI;
+  if(dy<-2 || Math.abs(th)>45){
+    if(d<45) return {loc:"C", depth:"foul"};
+    return {loc: th<0 ? (d<120?"3B":"LF") : (d<120?"1B":"RF"), depth:"foul"};
+  }
+  if(Math.hypot(x-150,y-233)<14) return {loc:"P", depth:""};
+  if(d<20) return {loc:"C", depth:""};
+  if(d<112) return {loc: th<-23?"3B": th<0?"SS": th<23?"2B":"1B", depth:""};
+  return {loc: th<-15?"LF": th<15?"CF":"RF", depth: d<150?"shallow": d>185?"deep":""};
+}
+function resLabel(a){ return baseLabel(a) + (a.hard ? " — hard hit" : ""); }
+function baseLabel(a){ const r=a.result; if(!a.loc) return r; if(r==="Reached on error") return `Error on ${a.fielder||a.loc}${a.fielder&&a.fielder!==a.loc?` (ball to ${a.loc})`:""}`; if(r==="Fielder's choice"||r==="Double play") return `${r} (${a.loc})`; const dp=a.depth&&a.depth!=="foul"?a.depth+" ":""; const CAUGHT=["Pop out","Flyout","Lineout","Sac fly","Double play"]; const f=(a.fielder&&a.fielder!==a.loc)?` (${CAUGHT.includes(r)?"caught":"fielded"} by ${a.fielder})`:""; return `${r} to ${dp}${a.loc}${a.depth==="foul"?" (foul ground)":""}${f}`; }
+function sprayLine(abs){ const m={}; abs.forEach(a=>{ if(a.loc){ m[a.loc]=(m[a.loc]||0)+1; } }); const e=Object.entries(m).sort((x,y)=>y[1]-x[1]); return e.length ? e.map(([k,v])=>`${k} ×${v}`).join(", ") : ""; }
+function resultTag(a){ const r=a.result; const cls = HITS.includes(r)?"hit":isK(r)?"k":(isBB(r)||r==="Hit by pitch")?"bb":""; return `<span class="tag ${cls}">${esc(resLabel(a))}</span>`; }
+function sameOpp(a,b){ return norm(a)===norm(b); }
+function oppHistory(opponent){
+  return Object.values(S.games).filter(g=>sameOpp(g.opponent,opponent)).flatMap(g=>gameABs(g,false));
+}
+function groupHitters(abs){
+  const m = new Map();
+  abs.forEach(a=>{ const k=norm(a.hitter); if(!m.has(k)) m.set(k,{name:a.hitter,bats:a.bats,abs:[]}); const h=m.get(k); h.abs.push(a); h.name=a.hitter; h.bats=a.bats||h.bats; });
+  return [...m.values()];
+}
+function groupPitchers(abs){
+  const m = new Map();
+  abs.forEach(a=>{ const k=a.pitcher||"Unknown"; if(!m.has(k)) m.set(k,[]); m.get(k).push(a); });
+  return [...m.entries()];
+}
+
+/* ---------- render ---------- */
+function render(){
+  const app = $("app");
+  // keep focus/caret in text inputs that re-render
+  const act = document.activeElement; const focusId = act && act.id; const sel = act && act.selectionStart;
+  let h = header();
+  if(S.syncNote) h += `<div class="warn">${esc(S.syncNote)}</div>`;
+  if(S.view==="games") h += viewGames();
+  else if(S.view==="game" && G()) h += viewGame();
+  else if(S.view==="game" && S.mode==="db" && !S.loaded) h += `<div class="panel empty">Loading game…</div>`;
+  else if(S.view==="scout") h += viewScout();
+  else if(S.view==="staff") h += viewStaff();
+  else { S.view="games"; h += viewGames(); }
+  h += modalHtml();
+  app.innerHTML = h;
+  if(focusId && $(focusId)){ const el=$(focusId); el.focus(); try{ if(sel!=null) el.setSelectionRange(sel,sel); }catch(e){} }
+}
+
+function header(){
+  const v = S.view==="game" ? "games" : S.view;
+  return `<div class="top"><h1>⚾ Pitch <span style="color:var(--orange)">Tracker</span></h1><div class="nav">
+    <button class="tab ${v==="games"?"on":""}" data-act="nav" data-v="games">Games</button>
+    <button class="tab ${v==="staff"?"on":""}" data-act="nav" data-v="staff">My pitchers</button>
+    <button class="tab ${v==="scout"?"on":""}" data-act="nav" data-v="scout">Scouting</button>
+  </div></div>`;
+}
+
+function viewGames(){
+  const games = Object.values(S.games).sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0));
+  let h = `<div class="panel"><h2>New game</h2>
+    <div class="row">
+      <label class="f" style="max-width:170px">Date<input type="date" id="ngDate" value="${today()}"></label>
+      <label class="f">Opponent<input type="text" id="ngOpp" placeholder="e.g. Central High" list="oppList"></label>
+      <label class="f" style="max-width:130px">Site<select id="ngSite"><option>Home</option><option>Away</option><option>Neutral</option></select></label>
+      <button class="primary" data-act="newGame">Start game</button>
+    </div>
+    <datalist id="oppList">${[...new Set(games.map(g=>g.opponent))].map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
+  </div>`;
+  h += OFFLINE ? `<div class="panel"><h2>Offline app</h2>
+      <div class="note" style="margin-bottom:10px">Everything saves on this device, no internet needed. After games, send them to your main tracker for Google Docs and scouting.</div>
+      <div class="row"><button class="primary gbtn" data-act="sendAll" ${games.length?"":"disabled"}>Send all games to tracker</button>
+      <button class="ghost" data-act="pasteSync">Get pitchers &amp; scouting from tracker</button></div>
+      ${S.lastSync?`<div class="note" style="margin-top:8px">Scouting data last loaded ${esc(new Date(S.lastSync).toLocaleString())}.</div>`:""}</div>`
+    : `<div class="panel"><h2>iPad offline app</h2><div class="row">
+      <button class="ghost" data-act="pasteGames">Import games from offline app</button>
+      <button class="ghost" data-act="copySync">Copy data for offline app</button></div></div>`;
+  h += `<div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2>Game catalog</h2>${OFFLINE?"":`<a href="${GAMES_FOLDER_URL}" target="_blank" rel="noopener" style="font-size:13px">Open Games folder in Google Drive ↗</a>`}</div>`;
+  if(S.mode==="db" && !S.loaded && !games.length) h += `<div class="empty">Loading saved games…</div>`;
+  else if(!games.length) h += `<div class="empty">No games yet. Start one above.</div>`;
+  games.forEach(g=>{
+    const n = gameABs(g,true).reduce((s,a)=>s+a.pitches.length,0);
+    h += `<div class="card gamecard">
+      <div><div style="font-weight:600">${esc(fmtDate(g.date))} · ${g.site==="Away"?"@":"vs"} ${esc(g.opponent)}</div>
+        <div class="note">${g.atBats.length} hitters faced · ${n} pitches · ${g.status==="final"?"Final":`<span class="live">Live</span>`}
+        ${g.doc&&g.doc.url?` · <a href="${esc(g.doc.url)}" target="_blank" rel="noopener">Google Doc</a>`:""}</div></div>
+      <div class="row"><button class="primary" data-act="open" data-id="${g.id}">Open</button>
+        <button class="ghost danger" data-act="delGame" data-id="${g.id}">Delete</button></div>
+    </div>`;
+  });
+  h += `</div>`;
+  if(S.mode==="local" && !OFFLINE) h += `<div class="note">Games are being saved in this browser only. Open this page in Claude to save them for all your devices.</div>`;
+  return h;
+}
+
+function viewGame(){
+  const g = G();
+  let h = `<div class="panel"><div class="gamecard">
+      <div><button class="ghost" data-act="nav" data-v="games">‹ All games</button></div>
+      <div style="flex:1;min-width:180px"><h3>${g.site==="Away"?"@":"vs"} ${esc(g.opponent)}</h3><div class="note">${esc(fmtDate(g.date))} · ${g.status==="final"?"Final":"Live"}</div></div>
+      <div class="row">
+        ${OFFLINE ? `<button class="primary gbtn" data-act="sendGame">Send to tracker</button>` :
+        `<button class="primary gbtn" data-act="export" ${S.exp&&S.exp.state==="busy"?"disabled":""}>${S.exp&&S.exp.state==="busy"?"Saving…":(g.doc&&g.doc.url?"Save new Google Doc":"Save to Google Docs")}</button>`}
+        <button class="ghost" data-act="toggleFinal">${g.status==="final"?"Reopen game":"Mark final"}</button>
+      </div></div>
+      ${exportMsg(g)}
+    </div>
+    <div class="nav" style="margin-bottom:12px">
+      ${["track","pitchers","hitters","log"].map(t=>`<button class="tab ${S.tab===t?"on":""}" data-act="tab" data-t="${t}">${{track:"Track",pitchers:"Our pitchers",hitters:"Their hitters",log:"Pitch log"}[t]}</button>`).join("")}
+    </div>`;
+  if(S.tab==="track") h += viewTrack(g);
+  if(S.tab==="pitchers") h += groupPitchers(gameABs(g,true)).map(([p,abs])=>pitcherCard(p,abs)).join("") || `<div class="panel empty">No pitches yet.</div>`;
+  if(S.tab==="hitters") h += groupHitters(gameABs(g,false)).map(x=>hitterCard(x,g)).join("") || `<div class="panel empty">No finished at-bats yet.</div>`;
+  if(S.tab==="log") h += logTable(g);
+  return h;
+}
+
+function exportMsg(g){
+  let m = "";
+  if(S.exp && S.exp.id===g.id){
+    if(S.exp.state==="ok") m = `Saved${g.doc.inFolder?` to <a href="${GAMES_FOLDER_URL}" target="_blank" rel="noopener">Savannah State › Games</a>`:" to your Google Drive"}. <a href="${esc(g.doc.url)}" target="_blank" rel="noopener">Open the Google Doc</a>`;
+    if(S.exp.state==="err") m = esc(S.exp.msg);
+  } else if(g.doc && g.doc.url){
+    m = `Last saved to Google Docs ${new Date(g.doc.savedAt).toLocaleString()} · <a href="${esc(g.doc.url)}" target="_blank" rel="noopener">Open</a>. Saving again makes a fresh, up-to-date doc.`;
+  }
+  return m ? `<div class="note" style="margin-top:10px">${m}</div>` : "";
+}
+
+function viewTrack(g){
+  const c = g.cur, cnt = count(c.pitches);
+  const pitcherToday = gameABs(g,true).filter(a=>a.pitcher===(c.pitcher||"Unknown")).reduce((s,a)=>s+a.pitches.length,0);
+  const known = groupHitters(oppHistory(g.opponent).concat(gameABs(g,false)));
+  let h = "";
+  if(S.banner){
+    const n = S.banner.pitches.length;
+    h += `<div class="banner"><div><div class="big">${esc(resLabel(S.banner))}</div>
+      <div class="note">${esc(S.banner.hitter)} · ${n} pitch${n===1?"":"es"} · final count ${S.banner.final.b}-${S.banner.final.s}</div></div>
+      <button class="ghost" data-act="undo">↶ Undo</button></div>`;
+  }
+  h += `<div class="panel"><div class="row">
+      <div><div class="note" style="margin-bottom:4px">Inning</div><div class="stepper"><button data-act="inn" data-d="-1">−</button><span>${c.inning}</span><button data-act="inn" data-d="1">+</button></div></div>
+      <label class="f">Our pitcher<select id="pitcherSel" data-act="pitcherSel">
+        <option value="">— pick —</option>${S.roster.pitchers.map(p=>`<option ${p===c.pitcher?"selected":""}>${esc(p)}</option>`).join("")}
+        <option value="__add">+ Add pitcher…</option></select></label>
+      <label class="f">Opposing hitter<input type="text" id="hitterIn" list="hitList" placeholder="#7 Garcia" value="${esc(c.hitter)}"></label>
+      <div><div class="note" style="margin-bottom:4px">Bats</div><div class="seg">${["R","L","S"].map(b=>`<button class="${c.bats===b?"on":""}" data-act="bats" data-b="${b}">${b}</button>`).join("")}</div></div>
+    </div>
+    <datalist id="hitList">${known.map(k=>`<option value="${esc(k.name)}">`).join("")}</datalist>
+    ${S.addingPitcher?`<div class="row" style="margin-top:10px"><input type="text" id="newPitcher" placeholder="Pitcher name" style="flex:1"><button class="primary" data-act="addPitcher">Add</button><button class="ghost" data-act="cancelPitcher">Cancel</button></div>`:""}
+    <div id="scoutLine">${scoutLine(g)}</div>
+  </div>`;
+  h += `<div class="panel"><div class="board">
+      <div class="cell"><div class="lbl">Balls</div><div class="num">${cnt.b}</div><div class="dots">${[0,1,2,3].map(i=>`<span class="dot b ${i<cnt.b?"on":""}"></span>`).join("")}</div></div>
+      <div class="cell"><div class="lbl">Strikes</div><div class="num">${cnt.s}</div><div class="dots">${[0,1,2].map(i=>`<span class="dot s ${i<cnt.s?"on":""}"></span>`).join("")}</div></div>
+      <div class="cell"><div class="lbl">Pitches this AB</div><div class="num">${c.pitches.length}</div><div class="dots"></div></div>
+      <div class="cell"><div class="lbl">${esc(c.pitcher||"Pitcher")} today</div><div class="num">${pitcherToday}</div><div class="dots"></div></div>
+    </div></div>`;
+  h += `<div class="panel"><h2>Tap the pitch</h2>
+    <div class="grid">${TYPES.map(t=>`<button class="res ptype" data-act="type" data-t="${t}">${t}</button>`).join("")}
+      <button class="res ptype" data-act="type" data-t="" style="border-style:dashed;color:var(--muted)">Not sure</button></div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" data-act="undo" ${(!c.pitches.length && !g.atBats.length)?"disabled":""}>↶ Undo last pitch</button>
+      <button class="ghost" data-act="endEarly">End at-bat early…</button>
+    </div></div>`;
+  h += `<div class="panel"><h2>This at-bat</h2>${zonePlot(numberOne(c.pitches), c.bats, 220)}<div class="seq" style="margin-top:8px">${c.pitches.length ? c.pitches.map((p,i)=>
+      `<div class="p ${p.o}"><span class="n">${i+1}</span>${OUT_LABEL[p.o]}${p.t?` · ${esc(p.t)}`:""}${p.l?` · <span style="color:var(--orange-lt)">${esc(locLabel(p,c.bats))}</span>`:""}<span style="color:var(--muted)">(${p.cnt})</span></div>`).join("")
+      : `<div class="empty">No pitches yet.</div>`}</div></div>`;
+  h += `<div id="notesPanel">${trackNotes(g)}</div>`;
+  const recent = g.atBats.slice(-5).reverse();
+  if(recent.length) h += `<div class="panel"><h2>Recent at-bats</h2><div class="tblwrap"><table><tr><th>Inn</th><th>Hitter</th><th>Pitcher</th><th>Result</th><th>#</th></tr>${
+    recent.map(a=>`<tr><td>${a.inning}</td><td>${esc(a.hitter)}</td><td>${esc(a.pitcher)}</td><td>${resultTag(a)}</td><td>${a.pitches.length}</td></tr>`).join("")}</table></div></div>`;
+  return h;
+}
+
+function trackNotes(g){
+  const name = g.cur.hitter.trim();
+  if(!name) return `<div class="panel"><h2>Scouting notes</h2><div class="empty">Type the hitter's name above to take notes on him during the at-bat.</div></div>`;
+  const key = norm(name), n = getNotes(g,key);
+  const filled = NOTE_FIELDS.filter(([k])=>n[k]&&n[k].trim()).length;
+  const prior = Object.values(S.games).filter(x=>x.id!==g.id && sameOpp(x.opponent,g.opponent)).map(x=>({x, n:getNotes(x,key)})).filter(o=>Object.values(o.n).some(v=>v&&v.trim()));
+  return `<div class="panel">
+    <button class="ghost" data-act="toggleNotes" style="width:100%;display:flex;justify-content:space-between;align-items:center">
+      <span>📝 Scouting notes — <b>${esc(name)}</b>${filled?` <span class="note">(${filled} filled)</span>`:""}</span><span>${S.notesOpen?"▲ Hide":"▼ Show"}</span></button>
+    ${S.notesOpen?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:10px">${NOTE_FIELDS.map(([k,label])=>
+      `<label class="f">${label}<textarea data-hkey="${esc(key)}" data-nf="${k}" rows="2">${esc(n[k]||"")}</textarea></label>`).join("")}</div>
+      <div class="note" style="margin-top:6px">Saves as you type and goes on his hitter chart.</div>
+      ${prior.length?`<div style="margin-top:10px">${prior.map(({x,n:pn})=>`<div class="note" style="margin-bottom:4px"><b style="color:var(--chalk)">Earlier — ${esc(fmtDate(x.date))}:</b> ${NOTE_FIELDS.filter(([k])=>pn[k]&&pn[k].trim()).map(([k,l])=>`<b>${l}:</b> ${esc(pn[k])}`).join(" · ")}</div>`).join("")}</div>`:""}`:""}
+  </div>`;
+}
+function scoutLine(g){
+  const name = norm(g.cur.hitter); if(!name) return "";
+  const prior = oppHistory(g.opponent).filter(a=>norm(a.hitter)===name);
+  if(!prior.length) return `<div class="scout">No earlier at-bats on file for <b>${esc(g.cur.hitter)}</b>.</div>`;
+  const L = hitterLine(prior);
+  const whiffTypes = byType(L.ps.filter(p=>p.o==="swinging")).filter(([k])=>k!=="Not set").map(([k,v])=>`${k} ×${v.n}`).join(", ");
+  return `<div class="scout"><b>${esc(g.cur.hitter)}</b> — ${L.pa} PA on file: ${L.done.slice(-6).map(a=>resultTag(a)).join("")}<br>
+    Swing ${pct(L.sw,L.n)} · 1st-pitch swing ${pct(L.fpSw,L.pa)} · Whiff ${pct(L.wh,L.sw)} · ${L.pa?(L.n/L.pa).toFixed(1):"–"} pitches/PA${whiffTypes?` · Misses on: ${esc(whiffTypes)}`:""}${sprayLine(L.done)?` · Hits it to: ${esc(sprayLine(L.done))}`:""}
+    <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--blue-lt)">Show how we pitched him (${L.done.length} at-bat${L.done.length===1?"":"s"})</summary>
+    ${sprayChart(L.done, 260)}${L.done.slice().reverse().map(a=>abBlock(a, true)).join("")}</details></div>`;
+}
+
+function statGrid(items){ return `<div class="stats">${items.map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}</div>`; }
+function typeTable(ps, mode){
+  const rows = byType(ps); if(!rows.length) return "";
+  return `<div class="tblwrap"><table><tr><th>Pitch</th><th>#</th>${mode==="p"?"<th>Strike %</th><th>Whiff %</th><th>In play</th>":"<th>Swung</th><th>Missed</th><th>In play</th>"}</tr>${
+    rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td>${mode==="p"?`<td>${pct(v.str,v.n)}</td><td>${pct(v.wh,v.sw)}</td><td>${v.inp}</td>`:`<td>${v.sw}</td><td>${v.wh}</td><td>${v.inp}</td>`}</tr>`).join("")}</table></div>`;
+}
+function pitcherCard(name, abs, extra){
+  const L = pitcherLine(abs);
+  return `<div class="panel"><div class="card" style="background:transparent;padding:0;margin:0">
+    <div class="hd"><h3>${esc(name)}</h3><span class="note">${extra||""}${L.n} pitches · ${L.bf} batters faced</span></div>
+    ${statGrid([["Strikes-Balls",`${L.str}-${L.balls}`],["Strike %",pct(L.str,L.n)],["1st-pitch K %",pct(L.fps,L.bf)],["Whiff %",pct(L.wh,L.sw)],["Called K's",L.called],["K",L.K],["BB",L.BB],["HBP",L.HBP],["Hits",L.H],["Hard hit",L.hard],["Pitches/BF",L.bf?(L.n/L.bf).toFixed(1):"–"]])}
+    ${typeTable(L.ps,"p")}${zonePlot(numberAll(abs),"R",260)}</div></div>`;
+}
+function hitterCard(x, g){
+  const L = hitterLine(x.abs);
+  const key = norm(x.name);
+  return `<div class="panel">
+    <div class="hd" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>${esc(x.name)} <span class="note">bats ${esc(x.bats||"?")}</span></h3><span class="note">${L.pa} PA · ${L.n} pitches seen</span></div>
+    <div style="margin:6px 0">${L.done.map(a=>resultTag(a)).join("")}</div>
+    ${sprayLine(L.done)?`<div class="note">Balls in play went to: <b style="color:var(--chalk)">${esc(sprayLine(L.done))}</b></div>`:""}
+    ${sprayChart(L.done, 320)}
+    ${statGrid([["Swing %",pct(L.sw,L.n)],["1st-pitch swing",pct(L.fpSw,L.pa)],["Whiff %",pct(L.wh,L.sw)],["Fouls",L.fouls],["Taken strikes",L.takenStrikes],["Pitches/PA",L.pa?(L.n/L.pa).toFixed(1):"–"],["H",L.H],["K",L.K],["BB",L.BB],["Hard hit",L.hard]])}
+    ${typeTable(L.ps,"h")}${zonePlot(numberAll(x.abs.filter(a=>a.result)), x.bats, 260)}
+    <h2 style="margin-top:12px">Pitch-by-pitch, every at-bat</h2>
+    ${L.done.map(a=>abBlock(a, !g)).join("")}
+    ${g?`<h2 style="margin-top:12px">Scouting notes</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${NOTE_FIELDS.map(([k,label])=>`<label class="f">${label}<textarea data-hkey="${esc(key)}" data-nf="${k}" placeholder="">${esc(getNotes(g,key)[k]||"")}</textarea></label>`).join("")}</div>`:notesAcrossGames(x.name)}
+  </div>`;
+}
+function notesAcrossGames(name){
+  const key = norm(name);
+  const list = Object.values(S.games).map(g=>({g, n:getNotes(g,key)})).filter(o=>Object.values(o.n).some(v=>v&&v.trim())).sort((a,b)=>(a.g.date||"").localeCompare(b.g.date||""));
+  if(!list.length) return "";
+  return `<h2 style="margin-top:12px">Scouting notes</h2>${list.map(({g,n})=>`<div class="note" style="margin-bottom:6px"><b style="color:var(--chalk)">${esc(fmtDate(g.date))}</b> — ${NOTE_FIELDS.filter(([k])=>n[k]&&n[k].trim()).map(([k,l])=>`<b>${l}:</b> ${esc(n[k])}`).join(" · ")}</div>`).join("")}`;
+}
+function logTable(g){
+  const abs = g.atBats;
+  if(!abs.length) return `<div class="panel empty">No finished at-bats yet.</div>`;
+  return `<div class="panel">${abs.map((a,i)=>`<div style="border-top:${i?"1px solid var(--line)":"none"};padding:10px 0 4px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px">
+        <span><b>#${i+1}</b> · Inning ${a.inning} · <b>${esc(a.hitter)}</b> <span class="note">${esc(a.bats||"")}</span> vs ${esc(a.pitcher)}</span>
+        <span>${resultTag(a)} <span class="note">${a.pitches.length} pitch${a.pitches.length===1?"":"es"}</span></span>
+      </div>${pitchList(a.pitches, a.bats)}</div>`).join("")}</div>`;
+}
+
+function viewStaff(){
+  const all = Object.values(S.games).flatMap(g=>gameABs(g,true));
+  const groups = groupPitchers(all);
+  let h = `<div class="panel"><h2>My pitchers — all games</h2><div class="note">Totals across every game in the catalog.</div></div>`;
+  if(!groups.length) return h + `<div class="panel empty">No pitches logged yet.</div>`;
+  groups.sort((a,b)=>b[1].length-a[1].length).forEach(([p,abs])=>{
+    const games = new Set(abs.map(a=>a.gameId)).size;
+    h += pitcherCard(p, abs, `${games} game${games===1?"":"s"} · `);
+  });
+  return h;
+}
+function viewScout(){
+  const opps = [...new Map(Object.values(S.games).map(g=>[norm(g.opponent), g.opponent])).values()].sort();
+  if(!S.scoutOpp && opps.length) S.scoutOpp = opps[0];
+  let h = `<div class="panel"><h2>Scouting report — opposing hitters</h2>
+    <label class="f" style="max-width:320px">Opponent<select data-act="scoutOpp">${opps.map(o=>`<option ${sameOpp(o,S.scoutOpp)?"selected":""}>${esc(o)}</option>`).join("")}</select></label>
+    <div class="note" style="margin-top:6px">Every at-bat against this team, across all games.</div></div>`;
+  if(!opps.length) return h + `<div class="panel empty">No games yet.</div>`;
+  const hitters = groupHitters(oppHistory(S.scoutOpp)).sort((a,b)=>b.abs.length-a.abs.length);
+  if(!hitters.length) return h + `<div class="panel empty">No finished at-bats against this team yet.</div>`;
+  return h + hitters.map(x=>hitterCard(x,null)).join("");
+}
+
+function modalHtml(){
+  if(S.modal==="play" && S.playPick){
+    const sp = S.spot, pl = sp ? placeFromSpot(sp.x, sp.y) : null;
+    const autoF = S.playPick==="Home run" ? "" : (pl ? pl.loc : "");
+    const fielder = S.fielder!=null ? S.fielder : autoF;
+    const preview = pl ? resLabel({result:S.playPick, loc:pl.loc, depth:pl.depth, fielder}) : "";
+    const caughtWord = ["Pop out","Flyout","Lineout","Sac fly"].includes(S.playPick) ? "caught" : "fielded";
+    return `<div class="modal"><div class="sheet"><h3>${esc(S.playPick)} — where?</h3>
+    <div class="note" style="margin-bottom:8px">Tap where the ball landed or was fielded. Tap again to move it.</div>
+    <svg data-act="fieldTap" viewBox="0 60 300 240" style="width:100%;display:block;border-radius:10px;cursor:crosshair;touch-action:manipulation">${fieldBase()}
+      ${sp?`<circle cx="${sp.x}" cy="${sp.y}" r="8" fill="#4F7BFF" stroke="#fff" stroke-width="2.5"/>`:""}</svg>
+    <div style="margin-top:8px;min-height:20px;font-weight:600">${sp?esc(preview):'<span class="note">No spot picked yet</span>'}</div>
+    ${sp?`<div class="note" style="margin:10px 0 6px">Who ${caughtWord} it?</div>
+      <div class="chips">${["P","C","1B","2B","3B","SS","LF","CF","RF"].map(f=>`<button class="chip ${fielder===f?"sel":""}" data-act="fielder" data-f="${f}">${f}</button>`).join("")}
+      <button class="chip ${fielder===""?"sel":""}" data-act="fielder" data-f="">Nobody</button></div>`:""}
+    <button class="chip ${S.hard?"sel":""}" data-act="hardToggle" style="width:100%;margin-top:12px;padding:12px;font-size:15px">${S.hard?"🔥 Hard hit — on":"🔥 Hard hit?"}</button>
+    <div class="row" style="margin-top:10px;justify-content:space-between"><button class="ghost" data-act="playBack">‹ Back</button>
+      <div class="row"><button class="ghost" data-act="loc" data-l="">Skip</button><button class="primary" data-act="saveSpot" ${sp?"":"disabled"}>Save</button></div></div></div></div>`;
+  }
+  if(S.modal==="play") return `<div class="modal"><div class="sheet"><h3>Ball in play — result?</h3><div class="note" style="margin-bottom:12px">How did the at-bat end?</div>
+    <div class="grid">${PLAY_RESULTS.map(r=>`<button class="res ${HITS.includes(r)?"hit":""}" data-act="result" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+    <div style="margin-top:12px;text-align:right"><button class="ghost" data-act="cancelPlay">Cancel</button></div></div></div>`;
+  if(S.modal==="loc"){ const g=G(), c=g?count(g.cur.pitches):{b:0,s:0}, bats=g?g.cur.bats:"R";
+    return `<div class="modal"><div class="sheet">
+    <h3>${esc(S.selType||"Pitch")} — where was it?</h3>
+    <div class="note" style="margin-bottom:8px">Count ${c.b}-${c.s}${g&&g.cur.hitter?` · ${esc(g.cur.hitter)}`:""} · bats ${esc(bats)}. Tap where the pitch crossed.</div>
+    <svg data-act="zoneTap" viewBox="0 0 300 330" style="width:100%;max-height:58vh;display:block;border-radius:10px;cursor:crosshair;touch-action:manipulation">${zoneFrame(bats,true)}</svg>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="ghost" data-act="cancelOutcome">Cancel</button>
+      <button class="ghost" data-act="skipLoc">Skip location</button></div></div></div>`; }
+  if(S.modal==="outcome"){ const g=G(), c=g?count(g.cur.pitches):{b:0,s:0};
+    return `<div class="modal"><div class="sheet">
+    <h3>${esc(S.selType||"Pitch")} — what happened?</h3>
+    <div class="note" style="margin-bottom:12px">Count ${c.b}-${c.s}${g&&g.cur.hitter?` · ${esc(g.cur.hitter)}`:""}${S.pendingLoc?` · <span style="color:var(--orange-lt)">${esc(locLabel({l:S.pendingLoc},g?g.cur.bats:"R"))}</span> <a href="#" data-act="backToLoc" onclick="return false">change</a>`:` · <a href="#" data-act="backToLoc" onclick="return false">add location</a>`}</div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <button class="btn b-ball" data-act="pitch" data-o="ball">Ball<small>no swing</small></button>
+      <button class="btn b-strike" data-act="pitch" data-o="called">Called strike<small>looking</small></button>
+      <button class="btn b-foul" data-act="pitch" data-o="foul">Foul<small>swung</small></button>
+      <button class="btn b-swing" data-act="pitch" data-o="swinging">Swing &amp; miss<small>swung</small></button>
+      <button class="btn b-play" data-act="pitch" data-o="inplay" style="grid-column:1 / -1">Ball in play<small>pick the result, then where it went</small></button>
+    </div>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="ghost" data-act="cancelOutcome">Cancel</button>
+      <button class="ghost" data-act="pitch" data-o="hbp">Hit by pitch</button></div></div></div>`; }
+  if(S.modal==="end") return `<div class="modal"><div class="sheet"><h3>End at-bat early</h3><div class="note" style="margin-bottom:12px">Intentional walk, runner thrown out to end the inning, and so on.</div>
+    <div class="grid">${END_RESULTS.map(r=>`<button class="res" data-act="result" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+    <div style="margin-top:12px;text-align:right"><button class="ghost" data-act="closeModal">Cancel</button></div></div></div>`;
+  if(S.modal==="imported"){ const I=S.imported, list=I.ids.map(id=>S.games[id]).filter(Boolean);
+    const allDone = list.every(g=>I.done[g.id]==="ok");
+    return `<div class="modal"><div class="sheet"><h3>${list.length} game${list.length===1?"":"s"} imported</h3>
+    <div class="note" style="margin-bottom:10px">They're in your game catalog. Save them to Savannah State › Games in Google Docs now?</div>
+    ${list.map(g=>{ const st=I.done[g.id]; return `<div class="card" style="padding:9px 11px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;align-items:center">
+      <span>${esc(fmtDate(g.date))} · ${g.site==="Away"?"@":"vs"} ${esc(g.opponent)}</span>
+      <span class="note">${st==="ok"&&g.doc?`<a href="${esc(g.doc.url)}" target="_blank" rel="noopener">Open doc</a>`: st==="busy"?"Saving…": st==="err"?`<span style="color:var(--orange-lt)">Didn't save</span>`:""}</span></div>`; }).join("")}
+    ${I.err?`<div class="note" style="color:var(--orange-lt);margin-top:6px">${esc(I.err)}</div>`:""}
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="ghost" data-act="closeModal" ${I.busy?"disabled":""}>${allDone?"Done":"Not now"}</button>
+      ${allDone?"":`<button class="primary gbtn" data-act="saveImported" ${I.busy?"disabled":""}>${I.busy?"Saving…":"Save all to Google Docs"}</button>`}</div></div></div>`; }
+  if(S.modal==="xfer"){ const X=S.xfer||{};
+    return `<div class="modal"><div class="sheet" style="max-width:520px">
+    <h3>${esc(X.title||"")}</h3><div class="note" style="margin-bottom:10px">${X.help||""}</div>
+    <textarea id="xferText" ${X.mode==="copy"?"readonly":""} style="min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:11px" placeholder="Paste here">${X.mode==="copy"?esc(X.text):""}</textarea>
+    ${X.msg?`<div class="note" style="margin-top:8px;color:var(--orange-lt)">${esc(X.msg)}</div>`:""}
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="ghost" data-act="closeModal">${X.mode==="copy"?"Done":"Cancel"}</button>
+      ${X.mode==="copy"?`<button class="primary" data-act="xferCopy">Copy</button>`:`<button class="primary" data-act="xferImport">Import</button>`}</div></div></div>`; }
+  if(S.confirm) return `<div class="modal"><div class="sheet"><h3>${esc(S.confirm.title)}</h3><div class="note" style="margin-bottom:14px">${esc(S.confirm.text)}</div>
+    <div class="row" style="justify-content:flex-end"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" style="background:var(--orange-dk);color:#fff" data-act="confirmYes">${esc(S.confirm.yes)}</button></div></div></div>`;
+  return "";
+}
+
+/* ---------- Google Docs export ---------- */
+/* ---------- Google Doc report: pitching chart + one hitter chart per batter ---------- */
+const PB_MARK = "PGBRK";
+const TYPE_NUM = {"4-Seam FB":1,"2-Seam FB":1,"Sinker":1,"Curveball":2,"Slider":3,"Sweeper":3,"Changeup":4,"Splitter":5,"Cutter":6,"Knuckleball":6,"Other":6};
+const MARK = {called:"c", swinging:"s", foul:"f", inplay:"x"};
+const NOTE_FIELDS = [["holes","Long swing / holes"],["outPitch","Out pitch"],["chases","Chases"],["avoid","Pitch to avoid"],["approach","Approach / tendencies"],["other","Other"]];
+function getNotes(g,key){ const v=(g.hitterNotes||{})[key]; if(!v) return {}; return typeof v==="string" ? {other:v} : v; }
+function parseHitter(name){ const m=String(name||"").trim().match(/^#?\s*(\d{1,3})\b[\s,.-]*(.*)$/); return m ? {no:m[1], name:m[2]} : {no:"", name:String(name||"")}; }
+function cellCode(p){ if(p.o==="hbp") return "H"; const n = p.t ? (TYPE_NUM[p.t]||6) : "?"; return p.o==="ball" ? String(n) : `${n}${MARK[p.o]}`; }
+function battedKind(r){ if(["Groundout","Fielder's choice","Double play"].includes(r)) return "ground"; if(r==="Lineout") return "liner";
+  if(["Flyout","Pop out","Sac fly"].includes(r)) return "fly"; if(r==="Sac bunt") return "bunt"; return "line"; }
+function fieldPng(a){
+  try{
+    const W=210,H=168,k=W/300, c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d");
+    const P=(px,py)=>[px*k,(py-60)*k], home=P(150,280);
+    x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.strokeStyle="#000"; x.lineWidth=1.4;
+    x.beginPath(); x.moveTo(...home); x.arc(home[0],home[1],FR*k,1.25*Math.PI,1.75*Math.PI); x.closePath(); x.stroke();
+    x.beginPath(); x.arc(home[0],home[1],105*k,1.25*Math.PI,1.75*Math.PI); x.stroke();
+    x.beginPath(); [[150,280],[199.5,230.5],[150,181],[100.5,230.5]].forEach((q,i)=>{ const p=P(...q); i?x.lineTo(...p):x.moveTo(...p); }); x.closePath(); x.stroke();
+    x.beginPath(); x.arc(...P(150,233),2.5,0,2*Math.PI); x.stroke();
+    const xy = a && a.result ? spotFor(a) : null;
+    if(xy){
+      const p=P(xy[0],xy[1]), kind=battedKind(a.result);
+      const col = HITS.includes(a.result) ? "#F47920" : (a.result==="Reached on error"||a.result==="Fielder's choice") ? "#2350D8" : "#000";
+      x.strokeStyle=col; x.fillStyle=col; x.lineWidth=2;
+      if(kind==="ground"||kind==="liner"||kind==="line"){ x.setLineDash(kind==="ground"?[3,3]:[]); x.beginPath(); x.moveTo(...home); x.lineTo(...p); x.stroke(); x.setLineDash([]); }
+      if(kind==="fly"){ x.beginPath(); x.arc(p[0],p[1],7,0,2*Math.PI); x.stroke(); }
+      if(kind==="bunt"){ x.font="bold 14px Arial"; x.fillText("B",p[0]+5,p[1]+5); }
+      x.beginPath(); x.arc(p[0],p[1],3.5,0,2*Math.PI); x.fill();
+      if(a.hard){ const ang=Math.atan2(p[1]-home[1],p[0]-home[0]), L=12;
+        if(kind==="fly"){ x.setLineDash([]); x.beginPath(); x.moveTo(...home); x.lineTo(...p); x.stroke(); }
+        x.beginPath(); x.moveTo(p[0],p[1]); x.lineTo(p[0]-L*Math.cos(ang-0.45),p[1]-L*Math.sin(ang-0.45)); x.lineTo(p[0]-L*Math.cos(ang+0.45),p[1]-L*Math.sin(ang+0.45)); x.closePath(); x.fill(); }
+    }
+    return c.toDataURL("image/png");
+  }catch(e){ return ""; }
+}
+function reportHtml(g, withImages){
+  const F = `font-family:Arial;`;
+  const T = `border="1" cellpadding="3" cellspacing="0" style="border-collapse:collapse;${F}font-size:9pt;width:100%"`;
+  const th = s => `<td style="background:#3F4248;color:#FFFFFF;font-weight:bold;text-align:center">${s}</td>`;
+  const abs = gameABs(g,false), opp = `${g.site==="Away"?"@":"vs"} ${esc(g.opponent)}`;
+  const total = pitcherLine(abs);
+  let h = `<html><body style="${F}">`;
+  // ---------- page 1: pitchers ----------
+  h += `<p style="${F}font-size:24pt;font-weight:bold;margin:0">PITCHING CHART</p>
+    <p style="${F}font-size:11pt;margin:2px 0 8px 0"><b>Date:</b> ${esc(fmtDate(g.date))} &nbsp;&nbsp; <b>Opponent:</b> ${opp} &nbsp;&nbsp; <b>Site:</b> ${esc(g.site)} &nbsp;&nbsp; <b>Status:</b> ${g.status==="final"?"Final":"In progress"}</p>
+    <hr style="border:0;border-top:3px solid #F47920">
+    <p style="${F}font-size:12pt;font-weight:bold;color:#F47920;margin:10px 0 4px 0">STAFF SUMMARY</p>
+    <table ${T}><tr>${["Pitcher","Pitches","Strikes-Balls","Strike %","1st-pitch strike %","Whiff %","BF","K","BB","HBP","H","Hard hit","Pitches/BF"].map(th).join("")}</tr>`;
+  const pg = groupPitchers(abs);
+  const pRow = (name, L, bold) => `<tr style="${bold?"background:#E6E8EB;font-weight:bold":""}"><td>${name}</td><td align="center">${L.n}</td><td align="center">${L.str}-${L.balls}</td><td align="center">${pct(L.str,L.n)}</td><td align="center">${pct(L.fps,L.bf)}</td><td align="center">${pct(L.wh,L.sw)}</td><td align="center">${L.bf}</td><td align="center">${L.K}</td><td align="center">${L.BB}</td><td align="center">${L.HBP}</td><td align="center">${L.H}</td><td align="center">${L.hard}</td><td align="center">${L.bf?(L.n/L.bf).toFixed(1):"–"}</td></tr>`;
+  pg.forEach(([p,list])=>{ h += pRow(`<b>${esc(p)}</b>`, pitcherLine(list)); });
+  if(pg.length>1) h += pRow("TEAM TOTAL", total, true);
+  h += `</table>`;
+  pg.forEach(([p,list])=>{ const L=pitcherLine(list), rows=byType(L.ps); if(!rows.length) return;
+    h += `<p style="${F}font-size:11pt;font-weight:bold;margin:12px 0 4px 0">${esc(p)} <span style="color:#F47920">— by pitch type</span> <span style="font-weight:normal;font-size:9pt">(${L.n} pitches · ${L.bf} BF · ${L.K} K · ${L.BB} BB)</span></p>
+    <table ${T}><tr>${["Pitch","Thrown","Usage","Strike %","Swings","Whiffs","Whiff %","In play"].map(th).join("")}</tr>${
+      rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td align="center">${v.n}</td><td align="center">${pct(v.n,L.n)}</td><td align="center">${pct(v.str,v.n)}</td><td align="center">${v.sw}</td><td align="center">${v.wh}</td><td align="center">${pct(v.wh,v.sw)}</td><td align="center">${v.inp}</td></tr>`).join("")}</table>`; });
+  // ---------- hitter charts ----------
+  const legend = `<table ${T}><tr>
+      <td style="background:#E6E8EB;width:34%"><b>PITCH #</b><br>1-FB · 2-CB · 3-SL<br>4-CH · 5-SPL · 6-Other</td>
+      <td style="background:#E6E8EB;width:33%"><b>MARKS</b><br>B row: pitch # (H = hit by pitch)<br>S row: c called · s swing &amp; miss · f foul · x in play<br>L row (location): 1-9 zone box · U up · D down · N in · A away</td>
+      <td style="background:#E6E8EB;width:33%"><b>BATTED BALL</b><br>— liner / hit &nbsp; ··· grounder<br>O fly / pop &nbsp; B bunt &nbsp; ➤ hard hit<br> <span style="color:#F47920">●</span> hit <span style="color:#2350D8">●</span> E/FC</td></tr></table>`;
+  const usedTypes = [...new Set(abs.flatMap(a=>a.pitches.map(p=>p.t)).filter(Boolean))];
+  const zoneKey = `<p style="${F}font-size:8pt;margin:3px 0"><b>ZONE CHART</b> (catcher's view): number = pitch order · ○ ball · ● called strike · dashed ○ foul · ■ swing &amp; miss · ▲ in play · □ HBP · color = pitch: ${usedTypes.map(t=>`<span style="color:${typeCol(t,true)};font-weight:bold">■ ${esc(t)}</span>`).join(" ")}</p>`;
+  groupHitters(abs).forEach(x=>{
+    const who = parseHitter(x.name), key = norm(x.name), notes = getNotes(g,key), L = hitterLine(x.abs);
+    h += `<p style="font-size:1pt;color:#FFFFFF;margin:0">${PB_MARK}</p><p style="${F}font-size:24pt;font-weight:bold;margin:0">HITTER CHART</p>
+      <p style="${F}font-size:10pt;margin:2px 0"><b>Date:</b> ${esc(fmtDate(g.date))} &nbsp;&nbsp; <b>Opponent:</b> ${opp}</p>
+      <hr style="border:0;border-top:3px solid #F47920">
+      <p style="${F}font-size:11pt;margin:4px 0"><b>Name:</b> ${esc(who.name)||"________________"} &nbsp;&nbsp; <b>No.:</b> ${esc(who.no)||"____"} &nbsp;&nbsp; <b>Pos:</b> ____ &nbsp;&nbsp; <b>Bats:</b> ${esc(x.bats||"")}</p>
+      <p style="${F}font-size:10pt;margin:2px 0 6px 0"><b>Stolen Bases:</b> ______________ &nbsp;&nbsp; <b>Hit &amp; Run:</b> ______________</p>${legend}${zoneKey}`;
+    L.done.forEach((a,i)=>{
+      const n = a.pitches.length, N = Math.min(16, Math.max(10, n));
+      const cols = Array.from({length:N},(_,j)=>j);
+      const cell = (j,row) => { const p=a.pitches[j]; if(!p) return `<td></td>`;
+        const isB = p.o==="ball"||p.o==="hbp"; if((row==="B")!==isB) return `<td></td>`;
+        return `<td align="center" style="background:${isB?"#DCE5FB":"#FDE3CF"};font-weight:bold">${cellCode(p)}</td>`; };
+      const last = a.pitches[n-1], isOut = !HITS.includes(a.result) && !isBB(a.result) && a.result!=="Hit by pitch" && a.result!=="Reached on error";
+      const extra = n>18 ? ` · Pitches 19+: ${a.pitches.slice(18).map(cellCode).join(" ")}` : "";
+      const img = withImages ? fieldPng(a) : "", zimg = withImages && a.pitches.some(p=>p.l) ? zonePng(a.pitches, a.bats) : "";
+      h += `<table ${T}>
+        <tr><td rowspan="4" align="center" style="width:38px">PA<br><span style="font-size:18pt;font-weight:bold">${i+1}</span><br>Inn ${a.inning}</td><td style="width:14px"></td>${cols.map(j=>`<td align="center" style="background:#E6E8EB">${j+1}</td>`).join("")}
+          <td rowspan="5" align="center" style="width:96px">${zimg?`<img src="${zimg}" width="90" height="108">`:""}</td><td rowspan="5" align="center" style="width:100px">${img?`<img src="${img}" width="95" height="76">`:""}</td></tr>
+        <tr><td align="center"><b>B</b></td>${cols.map(j=>cell(j,"B")).join("")}</tr>
+        <tr><td align="center"><b>S</b></td>${cols.map(j=>cell(j,"S")).join("")}</tr>
+        <tr><td align="center"><b>L</b></td>${cols.map(j=>{ const p=a.pitches[j]; const lc=p?locCode(p,a.bats):""; return `<td align="center" style="font-size:8pt">${esc(lc)}</td>`; }).join("")}</tr>
+        <tr><td colspan="${N+2}" style="font-size:8.5pt">Pitcher: <b>${esc(a.pitcher)}</b> · 1st pitch swing: <b>${a.pitches[0]&&a.pitches[0].swung?"Y":"N"}</b> · Count: <b>${a.final?`${a.final.b}-${a.final.s}`:""}</b>${isOut&&last&&last.t?` · Out pitch: <b>${esc(last.t)}</b>`:""}<br>Result: <b>${esc(resLabel(a))}</b>${extra}</td></tr>
+      </table><p style="margin:3px"></p>`;
+    });
+    // scouting notes with data from the at-bats
+    const cnt = arr => { const m={}; arr.forEach(k=>m[k]=(m[k]||0)+1); return Object.entries(m).sort((p,q)=>q[1]-p[1]).map(([k,v])=>`${k} ×${v}`).join(", "); };
+    const data = {
+      holes: cnt(L.ps.filter(p=>p.o==="swinging"&&p.t).map(p=>p.t)) && "Swung through: " + cnt(L.ps.filter(p=>p.o==="swinging"&&p.t).map(p=>p.t)),
+      outPitch: (()=>{ const t=L.done.filter(a=>!HITS.includes(a.result)&&!isBB(a.result)&&a.result!=="Hit by pitch"&&a.result!=="Reached on error").map(a=>a.pitches[a.pitches.length-1]).filter(p=>p&&p.t).map(p=>p.t); return t.length?"Got him out with: "+cnt(t):""; })(),
+      chases: "",
+      avoid: (()=>{ const t=L.done.filter(a=>HITS.includes(a.result)).map(a=>a.pitches[a.pitches.length-1]).filter(p=>p&&p.t).map(p=>p.t); return t.length?"Hits off: "+cnt(t):""; })(),
+      approach: `1st-pitch swing ${L.fpSw}/${L.pa} PA · Swing ${pct(L.sw,L.n)} · Whiff ${pct(L.wh,L.sw)} · ${L.pa?(L.n/L.pa).toFixed(1):"–"} pitches/PA · ${L.fouls} fouls · ${L.hard} hard hit`,
+      other: sprayLine(L.done) && "Balls in play: " + sprayLine(L.done)
+    };
+    const nc = ([k,label]) => `<td style="width:50%;vertical-align:top;height:60px"><b>${label.toUpperCase()}</b><br>${esc(notes[k]||"")}${data[k]?`<br><span style="color:#6B6F77;font-style:italic">${esc(data[k])}</span>`:""}</td>`;
+    h += `<p style="${F}font-size:14pt;font-weight:bold;margin:8px 0 2px 0">SCOUTING NOTES</p><hr style="border:0;border-top:2px solid #000">
+      <table ${T}>${[0,2,4].map(i=>`<tr>${nc(NOTE_FIELDS[i])}${nc(NOTE_FIELDS[i+1])}</tr>`).join("")}</table>`;
+  });
+  return h + `</body></html>`;
+}
+// Google drops page-break styling on import, so swap each marker paragraph for a real page break.
+async function addPageBreaks(docId){
+  const r = await mcp.callTool("Google Docs", "read_doc", { documentId: docId });
+  const p = (r && r.payload) || {}, doc = p.content || p;
+  const body = doc.tabs && doc.tabs[0] ? doc.tabs[0].documentTab.body : doc.body;
+  if(!body || !body.content) return;
+  const reqs = [];
+  body.content.forEach(el=>{
+    if(!el.paragraph) return;
+    const t = (el.paragraph.elements||[]).map(e=>e.textRun ? e.textRun.content : "").join("");
+    if(t.trim()===PB_MARK) reqs.push({updateParagraphStyle:{range:{startIndex:el.startIndex,endIndex:el.endIndex}, paragraphStyle:{pageBreakBefore:true}, fields:"pageBreakBefore"}});
+  });
+  if(!reqs.length) return;
+  reqs.push({replaceAllText:{containsText:{text:PB_MARK, matchCase:true}, replaceText:""}});
+  await mcp.callTool("Google Docs", "update_doc", { documentId: docId, requests: reqs });
+}
+async function exportDoc(gameId){
+  const g = gameId ? S.games[gameId] : G(); if(!g) return;
+  if(!mcp){ S.exp = {id:g.id, state:"err", msg:"Saving to Google Docs works when this page is open in Claude (claude.ai or the Claude app) with Google Drive connected."}; render(); return; }
+  S.exp = {id:g.id, state:"busy"}; render();
+  const title = `Pitch Chart — ${g.date} ${g.site==="Away"?"@":"vs"} ${g.opponent}`.replace(/[\u0000-\u001f]/g," ").slice(0,200);
+  try{
+    let html = reportHtml(g, true); if(new Blob([html]).size > 900000) html = reportHtml(g, false);
+    const input = { title, textContent: html, contentMimeType: "text/html", parentId: GAMES_FOLDER_ID };
+    let res;
+    try{ res = await mcp.callTool("Google Drive", "create_file", input); }
+    catch(e1){
+      // the folder may not be reachable for this viewer: Drive refused, so nothing was made; save to their Drive instead
+      if(e1 && e1.code==="tool_error"){ delete input.parentId; res = await mcp.callTool("Google Drive", "create_file", input); input.noFolder = true; }
+      else throw e1;
+    }
+    const p = (res && res.payload) || {}; const f = (p && (p.file || p)) || {};
+    const id = f.id || f.fileId;
+    const url = f.viewUrl || f.webViewLink || f.alternateLink || f.url || (id ? `https://docs.google.com/document/d/${id}/edit` : "https://drive.google.com/drive/recent");
+    g.doc = {url, savedAt: Date.now(), inFolder: !input.noFolder}; saveGame(g.id);
+    if(id){ try{ await addPageBreaks(id); }catch(pbErr){ /* the doc is saved; it just runs on without page breaks */ } }
+    S.exp = {id:g.id, state:"ok"}; if(!gameId) toast("Saved to Google Docs");
+  }catch(e){
+    const msgs = {
+      needs_reauth:"Your Google Drive connection needs to be reconnected in claude.ai Settings → Connectors. Then try again.",
+      server_not_connected:"Google Drive isn't connected. Add it in claude.ai Settings → Connectors, then try again.",
+      selection_required:"Pick which Google Drive connection to use when Claude asks, then try again.",
+      not_in_manifest:"Google Drive is turned off for this page. Allow it when asked, then try again.",
+      approval_required:"Saving needs your OK. Claude asks for it when this page is open on claude.ai.",
+      blocked_by_policy:"Your organization's settings block saving to Google Drive from this page.",
+      tool_error:"Google Drive refused the file" + (e && e.message ? `: ${e.message}` : "."),
+      server_unavailable:"Google Drive didn't answer in time. The doc may still have been made, so check your Drive before trying again."
+    };
+    S.exp = {id:g.id, state:"err", msg: msgs[e && e.code] || "Something went wrong reaching Google Drive. Check your Drive before trying again."};
+  }
+  render();
+}
+
+/* ---------- moving games between the offline app and the main tracker ---------- */
+function packGames(list){ return XFER_PREFIX + JSON.stringify({kind:"games", from: OFFLINE?"offline":"tracker", games: list.map(g=>clone(g))}); }
+function packSync(){ return XFER_PREFIX + JSON.stringify({kind:"sync", roster: clone(S.roster), games: Object.values(S.games).map(g=>clone(g))}); }
+function unpack(text){
+  const t = String(text||"").trim(); const i = t.indexOf(XFER_PREFIX);
+  if(i<0) throw new Error("That doesn't look like Pitch Tracker data. Copy it again and paste the whole thing.");
+  const data = JSON.parse(t.slice(i+XFER_PREFIX.length));
+  if(!data || !Array.isArray(data.games)) throw new Error("That data is incomplete. Copy it again and paste the whole thing.");
+  return data;
+}
+const pitchCount = g => (g.atBats||[]).reduce((n,a)=>n+a.pitches.length,0) + ((g.cur&&g.cur.pitches)||[]).length;
+function mergeGames(list){
+  let added=0, updated=0, kept=0; const ids=[];
+  list.forEach(src=>{
+    if(!src || !src.id || !Array.isArray(src.atBats)) return;
+    const g = clone(src); const mine = S.games[g.id];
+    if(mine && pitchCount(mine) > pitchCount(g)){ kept++; return; } // never overwrite a game with an older copy
+    if(!g.cur) g.cur = {inning:1, pitcher:"", hitter:"", bats:"R", pitches:[]};
+    if(!g.hitterNotes) g.hitterNotes = {};
+    if(mine) updated++; else added++;
+    S.games[g.id] = g; saveGame(g.id); ids.push(g.id);
+  });
+  return {added, updated, kept, ids};
+}
+function openCopy(title, help, text){ S.xfer={mode:"copy", title, help, text}; S.modal="xfer"; render(); }
+function openPaste(title, help, kind){ S.xfer={mode:"paste", title, help, kind}; S.modal="xfer"; render(); setTimeout(()=>$("xferText")&&$("xferText").focus(),0); }
+async function xferCopy(){
+  const X=S.xfer; let ok=false;
+  try{ await Promise.race([navigator.clipboard.writeText(X.text), new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),2000))]); ok=true; }catch(e){}
+  if(!ok){ const t=$("xferText"); if(t){ t.focus(); t.select(); try{ ok=document.execCommand("copy"); }catch(e){} } }
+  X.msg = ok ? "Copied. Now paste it into the other app." : "Couldn't copy automatically. Press and hold the text box, tap Select All, then Copy.";
+  render();
+}
+async function saveImported(){
+  const I=S.imported; if(!I || I.busy) return; I.busy=true; I.err=""; render();
+  for(const id of I.ids){
+    if(I.done[id]==="ok") continue;
+    I.done[id]="busy"; render();
+    await exportDoc(id);
+    const ok = S.exp && S.exp.id===id && S.exp.state==="ok";
+    I.done[id] = ok ? "ok" : "err";
+    if(!ok){ I.err = (S.exp && S.exp.msg) || "A game didn't save."; break; } // stop on the first problem, e.g. Drive not connected
+  }
+  I.busy=false; S.modal="imported"; render();
+}
+function xferImport(){
+  const X=S.xfer, t=$("xferText"); let data;
+  try{ data = unpack(t ? t.value : ""); }catch(e){ X.msg = e.message || "Couldn't read that."; render(); return; }
+  if(X.kind==="games"){
+    const r = mergeGames(data.games);
+    toast(`${r.added} new, ${r.updated} updated${r.kept?`, ${r.kept} kept (yours was newer)`:""}`);
+    if(!OFFLINE && r.ids.length){ S.imported = {ids:r.ids, done:{}, busy:false}; S.modal="imported"; } else S.modal=null;
+    render();
+  } else {
+    if(data.roster && Array.isArray(data.roster.pitchers)){
+      const all = [...new Set([...(S.roster.pitchers||[]), ...data.roster.pitchers])]; S.roster = {pitchers: all}; saveRoster(); }
+    const r = mergeGames(data.games);
+    S.lastSync = Date.now(); try{ localStorage.setItem(LOCAL_KEY+".sync", String(S.lastSync)); }catch(e){}
+    S.modal=null; render(); const n=r.added+r.updated; toast(`Loaded ${S.roster.pitchers.length} pitchers and ${n} game${n===1?"":"s"}`);
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-act]"); if(!b || b.tagName==="SELECT") return;
+  const a = b.dataset.act, g = G();
+  switch(a){
+    case "nav": S.view=b.dataset.v; S.banner=null; rememberUi(); render(); window.scrollTo(0,0); break;
+    case "newGame": newGame($("ngDate").value||today(), $("ngOpp").value, $("ngSite").value); break;
+    case "open": openGame(b.dataset.id); break;
+    case "delGame": { const gg=S.games[b.dataset.id]; S.confirm={title:"Delete this game?", text:`${fmtDate(gg.date)} vs ${gg.opponent} and all its pitches will be removed. A Google Doc you already saved is not touched.`, yes:"Delete", fn:()=>deleteGame(gg.id)}; render(); break; }
+    case "tab": S.tab=b.dataset.t; render(); break;
+    case "type": S.selType = b.dataset.t || null; S.pendingLoc = null; S.modal = "loc"; render(); break;
+    case "zoneTap": { try{ const pt=b.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(b.getScreenCTM().inverse());
+        S.pendingLoc=[Math.round(Math.max(0,Math.min(300,q.x))), Math.round(Math.max(0,Math.min(330,q.y)))]; }catch(err){} S.modal="outcome"; render(); break; }
+    case "skipLoc": S.pendingLoc=null; S.modal="outcome"; render(); break;
+    case "backToLoc": S.modal="loc"; render(); break;
+    case "cancelOutcome": S.selType = null; S.pendingLoc = null; S.modal = null; render(); break;
+    case "pitch": logPitch(b.dataset.o); break;
+    case "result": if(S.modal==="play"){ S.playPick=b.dataset.r; render(); } else finishAB(b.dataset.r); break;
+    case "loc": finishAB(S.playPick, b.dataset.l); break;
+    case "playBack": S.playPick=null; S.spot=null; S.fielder=null; S.hard=false; render(); break;
+    case "fieldTap": { try{ const pt=b.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const p=pt.matrixTransform(b.getScreenCTM().inverse());
+        S.spot={x:Math.round(Math.max(0,Math.min(300,p.x))*10)/10, y:Math.round(Math.max(60,Math.min(300,p.y))*10)/10}; }catch(err){} render(); break; }
+    case "fielder": S.fielder=b.dataset.f; render(); break;
+    case "hardToggle": S.hard=!S.hard; render(); break;
+    case "toggleNotes": S.notesOpen=!S.notesOpen; render(); break;
+    case "saveSpot": { if(!S.spot) break; const pl=placeFromSpot(S.spot.x,S.spot.y);
+      const fld = S.fielder!=null ? S.fielder : (S.playPick==="Home run" ? "" : pl.loc);
+      const extra = {spot:S.spot, depth:pl.depth}; if(fld) extra.fielder = fld;
+      finishAB(S.playPick, pl.loc, extra); break; }
+    case "cancelPlay": { const ps=g.cur.pitches; if(ps.length && ps[ps.length-1].o==="inplay") ps.pop(); S.modal=null; S.playPick=null; S.spot=null; S.fielder=null; S.hard=false; saveGame(g.id); render(); break; }
+    case "closeModal": S.modal=null; S.confirm=null; render(); break;
+    case "confirmYes": { const fn=S.confirm&&S.confirm.fn; S.confirm=null; if(fn) fn(); render(); break; }
+    case "endEarly": S.modal="end"; render(); break;
+    case "undo": undo(); break;
+    case "inn": g.cur.inning = Math.max(1, g.cur.inning + Number(b.dataset.d)); saveGame(g.id); render(); break;
+    case "bats": g.cur.bats=b.dataset.b; saveGame(g.id); render(); break;
+    case "addPitcher": { const n=($("newPitcher").value||"").trim(); if(n){ if(!S.roster.pitchers.includes(n)){ S.roster.pitchers.push(n); saveRoster(); } g.cur.pitcher=n; saveGame(g.id); } S.addingPitcher=false; render(); break; }
+    case "cancelPitcher": S.addingPitcher=false; render(); break;
+    case "toggleFinal": g.status = g.status==="final" ? "live" : "final"; saveGame(g.id); render(); break;
+    case "export": exportDoc(); break;
+    case "sendGame": openCopy("Send game to tracker", "Tap <b>Copy</b>. When you're online, open your main Pitch Tracker, tap <b>Import games from offline app</b> on the Games page, and paste.", packGames([g])); break;
+    case "sendAll": openCopy("Send all games to tracker", "Tap <b>Copy</b>. When you're online, open your main Pitch Tracker, tap <b>Import games from offline app</b> on the Games page, and paste. Games already there are updated, not duplicated.", packGames(Object.values(S.games))); break;
+    case "pasteGames": openPaste("Import games from offline app", "In the offline app, tap <b>Send to tracker</b> (one game) or <b>Send all games to tracker</b>, tap Copy, then paste here.", "games"); break;
+    case "copySync": openCopy("Copy data for offline app", "Tap <b>Copy</b>, then in the offline app on the iPad tap <b>Get pitchers &amp; scouting from tracker</b> and paste. Do this before road trips so the iPad has your latest scouting.", packSync()); break;
+    case "pasteSync": openPaste("Get pitchers & scouting from tracker", "In your main tracker, tap <b>Copy data for offline app</b> on the Games page, then paste here.", "sync"); break;
+    case "xferCopy": xferCopy(); break;
+    case "xferImport": xferImport(); break;
+    case "saveImported": saveImported(); break;
+  }
+});
+document.addEventListener("change", e=>{
+  const t = e.target, g = G();
+  if(t.dataset.act==="pitcherSel"){
+    if(t.value==="__add"){ S.addingPitcher=true; render(); setTimeout(()=>$("newPitcher")&&$("newPitcher").focus(),0); }
+    else { g.cur.pitcher=t.value; saveGame(g.id); render(); }
+  }
+  if(t.dataset.act==="scoutOpp"){ S.scoutOpp=t.value; render(); }
+  if(t.id==="hitterIn" && g){
+    // fill in how a known hitter bats
+    const k = norm(t.value); const prior = oppHistory(g.opponent).concat(g.atBats).filter(a=>norm(a.hitter)===k);
+    if(prior.length && prior[prior.length-1].bats){
+      g.cur.bats = prior[prior.length-1].bats; saveGame(g.id);
+      // update in place so a tap that caused this blur still lands on its button
+      document.querySelectorAll('[data-act="bats"]').forEach(x=>x.classList.toggle("on", x.dataset.b===g.cur.bats));
+    }
+  }
+});
+document.addEventListener("input", e=>{
+  const t = e.target, g = G(); if(!g) return;
+  if(t.id==="hitterIn"){ g.cur.hitter=t.value; saveGame(g.id); const sl=$("scoutLine"); if(sl) sl.innerHTML=scoutLine(g); const np=$("notesPanel"); if(np) np.innerHTML=trackNotes(g); }
+  if(t.dataset.hkey!=null){ g.hitterNotes = g.hitterNotes||{}; const cur = getNotes(g, t.dataset.hkey); cur[t.dataset.nf||"other"] = t.value; g.hitterNotes[t.dataset.hkey] = cur; saveGame(g.id); }
+});
+document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.id==="newPitcher"){ e.preventDefault(); document.querySelector('[data-act="addPitcher"]').click(); } });
+
+async function deleteGame(id){
+  delete S.games[id]; dirty.delete(id); clearTimeout(timers[id]);
+  if(S.gameId===id){ S.gameId=null; S.view="games"; }
+  if(S.mode==="local") saveLocal();
+  else { try{ await db.collection("games").doc(id).delete(); }catch(err){ S.syncNote="Couldn't delete that game. Try again."; } }
+  render();
+}
+
+/* ---------- boot ---------- */
+loadLocal();
+if(OFFLINE){
+  if(!S.roster.pitchers || !S.roster.pitchers.length){ S.roster = {pitchers: DEFAULT_PITCHERS.slice()}; saveLocal(); }
+  try{ S.lastSync = Number(localStorage.getItem(LOCAL_KEY+".sync"))||null; }catch(e){}
+  try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+}
+try{ const ui=JSON.parse(localStorage.getItem(LOCAL_KEY+".ui")||"null"); if(ui && ui.view){ S.view=ui.view; S.gameId=ui.gameId; } }catch(e){}
+render();
+initBackends();
+</script>
+</body>
+</html>
