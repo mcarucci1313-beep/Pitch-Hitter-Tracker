@@ -84,6 +84,12 @@
   .res.hit{border-color:var(--orange)}
   .ptype{padding:16px 4px;font-size:15px}
   .ptype:active{background:var(--orange);color:#0B0B0C}
+  .velo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .velo .read{font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:700;min-width:84px}
+  .velo .read small{font-size:14px;color:var(--muted);font-weight:500;margin-left:3px}
+  .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:12px}
+  .keys button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 0;font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+  .keys button:active{background:var(--orange);color:#0B0B0C}
 
   .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:10px 0}
   .stat{background:var(--panel2);border-radius:8px;padding:7px;text-align:center}
@@ -128,6 +134,17 @@ const DEFAULT_PITCHERS = ["Jackson Austin","Yannick Butler","Bynton Edge","DJ Ed
 const XFER_PREFIX = "PITCHTRACKER1:";
 const GAMES_FOLDER_ID = "1WKMGe8sR1dq1wP3Opr_KARQy2E79str8"; // Google Drive: Savannah State › Games
 const GAMES_FOLDER_URL = "https://drive.google.com/drive/folders/" + GAMES_FOLDER_ID;
+const FASTBALLS = ["4-Seam FB","2-Seam FB","Sinker"];
+const VELO_MIN = 40, VELO_MAX = 110;
+const hasV = p => typeof p.v === "number";
+const vTxt = p => hasV(p) ? `${p.v} mph` : "";
+// average and top velo of a list of pitches, or null when none has a reading
+function veloOf(ps){ const v = ps.filter(hasV).map(p=>p.v); if(!v.length) return null;
+  return {avg: (v.reduce((a,b)=>a+b,0)/v.length).toFixed(1), max: Math.max(...v), n: v.length}; }
+// the reading this pitcher last had on this pitch type, to offer as a one-tap repeat
+function lastVelo(g, type){ if(!g) return null; const who = g.cur.pitcher||"Unknown";
+  const ps = gameABs(g,true).filter(a=>a.pitcher===who).flatMap(a=>a.pitches).filter(p=>p.t===type && hasV(p));
+  return ps.length ? ps[ps.length-1].v : null; }
 
 /* ---------- state ---------- */
 const S = { games:{}, roster:{pitchers:[]}, view:"games", gameId:null, tab:"track", selType:null,
@@ -224,8 +241,9 @@ function logPitch(o){
   const g = G(); if(!g) return;
   const c = count(g.cur.pitches);
   const pitch = {o, t:S.selType, swung:SWUNG[o], cnt:`${c.b}-${c.s}`}; if(S.pendingLoc) pitch.l = S.pendingLoc;
+  const v = Number(S.pendingVelo); if(S.pendingVelo && v>=VELO_MIN && v<=VELO_MAX) pitch.v = v;
   g.cur.pitches.push(pitch);
-  S.selType = null; S.pendingLoc = null; S.banner = null; S.modal = null;
+  S.selType = null; S.pendingLoc = null; S.pendingVelo = ""; S.banner = null; S.modal = null;
   const n = count(g.cur.pitches);
   if(o==="inplay"){ S.modal="play"; saveGame(g.id); render(); return; }
   if(o==="hbp") return finishAB("Hit by pitch");
@@ -266,9 +284,10 @@ function gameABs(g, includeCur){
   if(includeCur && g.cur.pitches.length) list.push({inning:g.cur.inning, pitcher:g.cur.pitcher||"Unknown", hitter:g.cur.hitter||"(current)", bats:g.cur.bats, pitches:g.cur.pitches, result:null, gameId:g.id});
   return list;
 }
+const vAvg = r => r.vn ? (r.vs/r.vn).toFixed(1) : "–";
 function byType(ps){
   const m = {};
-  ps.forEach(p=>{ const k=p.t||"Not set"; const r = m[k] = m[k]||{n:0,str:0,sw:0,wh:0,inp:0}; r.n++; if(isStrike(p.o)) r.str++; if(p.swung) r.sw++; if(p.o==="swinging") r.wh++; if(p.o==="inplay") r.inp++; });
+  ps.forEach(p=>{ const k=p.t||"Not set"; const r = m[k] = m[k]||{n:0,str:0,sw:0,wh:0,inp:0,vs:0,vn:0,vmax:0}; r.n++; if(hasV(p)){ r.vs+=p.v; r.vn++; r.vmax=Math.max(r.vmax,p.v); } if(isStrike(p.o)) r.str++; if(p.swung) r.sw++; if(p.o==="swinging") r.wh++; if(p.o==="inplay") r.inp++; });
   return Object.entries(m).sort((a,b)=>b[1].n-a[1].n);
 }
 function pitcherLine(abs){
@@ -333,7 +352,7 @@ function markerSvg(p, n, x, y, bg){
     case "inplay":   shape = `<polygon points="${x},${y-15} ${x+14},${y+10} ${x-14},${y+10}" fill="${col}"/>`; ty = y + 7; break;
     default:         shape = `<rect x="${x-R}" y="${y-R}" width="${2*R}" height="${2*R}" rx="2" fill="${bg}" stroke="${col}" stroke-width="3"/>`; tc = col;
   }
-  return `<g>${shape}<text x="${x}" y="${ty}" text-anchor="middle" font-size="13" font-weight="bold" font-family="Arial" fill="${tc}">${n}</text><title>${esc(`${n}. ${p.t||"Pitch"} — ${OUT_LABEL[p.o]}`)}</title></g>`;
+  return `<g>${shape}<text x="${x}" y="${ty}" text-anchor="middle" font-size="13" font-weight="bold" font-family="Arial" fill="${tc}">${n}</text><title>${esc(`${n}. ${p.t||"Pitch"} — ${OUT_LABEL[p.o]}${hasV(p)?` · ${p.v} mph`:""}`)}</title></g>`;
 }
 const numberAll = abs => abs.flatMap(a=>a.pitches.map((p,i)=>({p, n:i+1})));
 const numberOne = ps => ps.map((p,i)=>({p, n:i+1}));
@@ -373,7 +392,7 @@ function zonePng(ps, bats){
 }
 function pitchList(ps, bats){
   return `<div class="seq" style="margin-top:6px">${ps.map((p,i)=>
-    `<div class="p ${p.o}"><span class="n" style="background:${typeCol(p.t)};color:${isLight(typeCol(p.t))?"#0B0B0C":"#fff"};border-radius:4px;padding:0 5px">${i+1}</span><b>${esc(p.t||"Type not set")}</b> · ${OUT_LABEL[p.o]}${p.l?` · <span style="color:var(--orange-lt)">${esc(locLabel(p,bats))}</span>`:""}<span style="color:var(--muted)">(${p.cnt})</span></div>`).join("")}</div>`;
+    `<div class="p ${p.o}"><span class="n" style="background:${typeCol(p.t)};color:${isLight(typeCol(p.t))?"#0B0B0C":"#fff"};border-radius:4px;padding:0 5px">${i+1}</span><b>${esc(p.t||"Type not set")}</b>${hasV(p)?` · <b style="color:var(--chalk)">${p.v}</b>`:""} · ${OUT_LABEL[p.o]}${p.l?` · <span style="color:var(--orange-lt)">${esc(locLabel(p,bats))}</span>`:""}<span style="color:var(--muted)">(${p.cnt})</span></div>`).join("")}</div>`;
 }
 function abBlock(a, showDate){
   return `<div style="border-top:1px solid var(--line);padding:10px 0 4px">
@@ -572,7 +591,7 @@ function viewTrack(g){
       <button class="ghost" data-act="endEarly">End at-bat early…</button>
     </div></div>`;
   h += `<div class="panel"><h2>This at-bat</h2>${zonePlot(numberOne(c.pitches), c.bats, 220)}<div class="seq" style="margin-top:8px">${c.pitches.length ? c.pitches.map((p,i)=>
-      `<div class="p ${p.o}"><span class="n">${i+1}</span>${OUT_LABEL[p.o]}${p.t?` · ${esc(p.t)}`:""}${p.l?` · <span style="color:var(--orange-lt)">${esc(locLabel(p,c.bats))}</span>`:""}<span style="color:var(--muted)">(${p.cnt})</span></div>`).join("")
+      `<div class="p ${p.o}"><span class="n">${i+1}</span>${OUT_LABEL[p.o]}${p.t?` · ${esc(p.t)}`:""}${hasV(p)?` · <b style="color:var(--chalk)">${p.v}</b>`:""}${p.l?` · <span style="color:var(--orange-lt)">${esc(locLabel(p,c.bats))}</span>`:""}<span style="color:var(--muted)">(${p.cnt})</span></div>`).join("")
       : `<div class="empty">No pitches yet.</div>`}</div></div>`;
   h += `<div id="notesPanel">${trackNotes(g)}</div>`;
   const recent = g.atBats.slice(-5).reverse();
@@ -611,15 +630,29 @@ function scoutLine(g){
 function statGrid(items){ return `<div class="stats">${items.map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}</div>`; }
 function typeTable(ps, mode){
   const rows = byType(ps); if(!rows.length) return "";
-  return `<div class="tblwrap"><table><tr><th>Pitch</th><th>#</th>${mode==="p"?"<th>Strike %</th><th>Whiff %</th><th>In play</th>":"<th>Swung</th><th>Missed</th><th>In play</th>"}</tr>${
-    rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td>${mode==="p"?`<td>${pct(v.str,v.n)}</td><td>${pct(v.wh,v.sw)}</td><td>${v.inp}</td>`:`<td>${v.sw}</td><td>${v.wh}</td><td>${v.inp}</td>`}</tr>`).join("")}</table></div>`;
+  const velo = rows.some(([,v])=>v.vn);
+  return `<div class="tblwrap"><table><tr><th>Pitch</th><th>#</th>${velo?"<th>Avg velo</th><th>Top</th>":""}${mode==="p"?"<th>Strike %</th><th>Whiff %</th><th>In play</th>":"<th>Swung</th><th>Missed</th><th>In play</th>"}</tr>${
+    rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td>${velo?`<td>${vAvg(v)}</td><td>${v.vn?v.vmax:"–"}</td>`:""}${mode==="p"?`<td>${pct(v.str,v.n)}</td><td>${pct(v.wh,v.sw)}</td><td>${v.inp}</td>`:`<td>${v.sw}</td><td>${v.wh}</td><td>${v.inp}</td>`}</tr>`).join("")}</table></div>`;
+}
+function fbVelo(ps){ const v = veloOf(ps.filter(p=>FASTBALLS.includes(p.t))); return v ? [["FB velo avg",v.avg],["FB velo top",v.max]] : []; }
+// fastball velo inning by inning, to see a pitcher tiring; one game at a time
+function veloByInning(abs){
+  if(new Set(abs.map(a=>a.gameId)).size!==1) return "";
+  const m = new Map(); abs.forEach(a=>a.pitches.forEach(p=>{ if(FASTBALLS.includes(p.t) && hasV(p)){ if(!m.has(a.inning)) m.set(a.inning,[]); m.get(a.inning).push(p); } }));
+  if(!m.size) return "";
+  const rows = [...m.entries()].sort((x,y)=>x[0]-y[0]).map(([inn,ps])=>[inn, veloOf(ps)]);
+  const first = Number(rows[0][1].avg);
+  return `<h2 style="margin-top:12px">Fastball velo by inning</h2><div class="tblwrap"><table><tr><th>Inning</th><th>Avg</th><th>Top</th><th>Readings</th><th>vs 1st inning</th></tr>${
+    rows.map(([inn,v])=>{ const d = Number(v.avg)-first, dc = d<=-2 ? "color:var(--orange-lt);font-weight:600" : "";
+      return `<tr><td>${inn}</td><td>${v.avg}</td><td>${v.max}</td><td>${v.n}</td><td style="${dc}">${d===0?"–":(d>0?"+":"")+d.toFixed(1)}</td></tr>`; }).join("")}</table></div>
+    <div class="note" style="margin-top:4px">4-seam, 2-seam and sinker. A drop of 2+ mph from his first inning is highlighted.</div>`;
 }
 function pitcherCard(name, abs, extra){
   const L = pitcherLine(abs);
   return `<div class="panel"><div class="card" style="background:transparent;padding:0;margin:0">
     <div class="hd"><h3>${esc(name)}</h3><span class="note">${extra||""}${L.n} pitches · ${L.bf} batters faced</span></div>
-    ${statGrid([["Strikes-Balls",`${L.str}-${L.balls}`],["Strike %",pct(L.str,L.n)],["1st-pitch K %",pct(L.fps,L.bf)],["Whiff %",pct(L.wh,L.sw)],["Called K's",L.called],["K",L.K],["BB",L.BB],["HBP",L.HBP],["Hits",L.H],["Hard hit",L.hard],["Pitches/BF",L.bf?(L.n/L.bf).toFixed(1):"–"]])}
-    ${typeTable(L.ps,"p")}${zonePlot(numberAll(abs),"R",260)}</div></div>`;
+    ${statGrid([["Strikes-Balls",`${L.str}-${L.balls}`],["Strike %",pct(L.str,L.n)],["1st-pitch K %",pct(L.fps,L.bf)],["Whiff %",pct(L.wh,L.sw)],["Called K's",L.called],["K",L.K],["BB",L.BB],["HBP",L.HBP],["Hits",L.H],["Hard hit",L.hard],["Pitches/BF",L.bf?(L.n/L.bf).toFixed(1):"–"]].concat(fbVelo(L.ps)))}
+    ${typeTable(L.ps,"p")}${veloByInning(abs)}${zonePlot(numberAll(abs),"R",260)}</div></div>`;
 }
 function hitterCard(x, g){
   const L = hitterLine(x.abs);
@@ -675,6 +708,16 @@ function viewScout(){
   return h + hitters.map(x=>hitterCard(x,null)).join("");
 }
 
+function veloPad(g){
+  const v = S.pendingVelo||"", last = lastVelo(g, S.selType), n = Number(v);
+  const bad = v.length>=2 && (n<VELO_MIN || n>VELO_MAX);
+  return `<div class="velo"><div class="note">Velo (optional)</div>
+      <div class="read" style="${bad?"color:var(--orange-lt)":""}">${v?esc(v):"--"}<small>mph</small></div>
+      ${last!=null && !v ? `<button class="chip" data-act="veloSame" data-v="${last}">Same as last: ${last}</button>` : `<span></span>`}</div>
+    ${bad?`<div class="note" style="color:var(--orange-lt);margin:-4px 0 6px">Velo must be ${VELO_MIN}–${VELO_MAX}. It won't be saved as typed.</div>`:""}
+    <div class="keys">${["1","2","3","4","5","6","7","8","9","0"].map(k=>`<button data-act="veloKey" data-k="${k}">${k}</button>`).join("")}
+      <button data-act="veloKey" data-k="." title="Decimal">.</button><button data-act="veloDel" title="Delete">⌫</button></div>`;
+}
 function modalHtml(){
   if(S.modal==="play" && S.playPick){
     const sp = S.spot, pl = sp ? placeFromSpot(sp.x, sp.y) : null;
@@ -709,6 +752,7 @@ function modalHtml(){
     return `<div class="modal"><div class="sheet">
     <h3>${esc(S.selType||"Pitch")} — what happened?</h3>
     <div class="note" style="margin-bottom:12px">Count ${c.b}-${c.s}${g&&g.cur.hitter?` · ${esc(g.cur.hitter)}`:""}${S.pendingLoc?` · <span style="color:var(--orange-lt)">${esc(locLabel({l:S.pendingLoc},g?g.cur.bats:"R"))}</span> <a href="#" data-act="backToLoc" onclick="return false">change</a>`:` · <a href="#" data-act="backToLoc" onclick="return false">add location</a>`}</div>
+    ${veloPad(g)}
     <div class="grid" style="grid-template-columns:1fr 1fr">
       <button class="btn b-ball" data-act="pitch" data-o="ball">Ball<small>no swing</small></button>
       <button class="btn b-strike" data-act="pitch" data-o="called">Called strike<small>looking</small></button>
@@ -802,12 +846,12 @@ function reportHtml(g, withImages){
   h += `</table>`;
   pg.forEach(([p,list])=>{ const L=pitcherLine(list), rows=byType(L.ps); if(!rows.length) return;
     h += `<p style="${F}font-size:11pt;font-weight:bold;margin:12px 0 4px 0">${esc(p)} <span style="color:#F47920">— by pitch type</span> <span style="font-weight:normal;font-size:9pt">(${L.n} pitches · ${L.bf} BF · ${L.K} K · ${L.BB} BB)</span></p>
-    <table ${T}><tr>${["Pitch","Thrown","Usage","Strike %","Swings","Whiffs","Whiff %","In play"].map(th).join("")}</tr>${
-      rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td align="center">${v.n}</td><td align="center">${pct(v.n,L.n)}</td><td align="center">${pct(v.str,v.n)}</td><td align="center">${v.sw}</td><td align="center">${v.wh}</td><td align="center">${pct(v.wh,v.sw)}</td><td align="center">${v.inp}</td></tr>`).join("")}</table>`; });
+    <table ${T}><tr>${["Pitch","Thrown","Usage","Avg velo","Top velo","Strike %","Swings","Whiffs","Whiff %","In play"].map(th).join("")}</tr>${
+      rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td align="center">${v.n}</td><td align="center">${pct(v.n,L.n)}</td><td align="center">${vAvg(v)}</td><td align="center">${v.vn?v.vmax:"–"}</td><td align="center">${pct(v.str,v.n)}</td><td align="center">${v.sw}</td><td align="center">${v.wh}</td><td align="center">${pct(v.wh,v.sw)}</td><td align="center">${v.inp}</td></tr>`).join("")}</table>`; });
   // ---------- hitter charts ----------
   const legend = `<table ${T}><tr>
       <td style="background:#E6E8EB;width:34%"><b>PITCH #</b><br>1-FB · 2-CB · 3-SL<br>4-CH · 5-SPL · 6-Other</td>
-      <td style="background:#E6E8EB;width:33%"><b>MARKS</b><br>B row: pitch # (H = hit by pitch)<br>S row: c called · s swing &amp; miss · f foul · x in play<br>L row (location): 1-9 zone box · U up · D down · N in · A away</td>
+      <td style="background:#E6E8EB;width:33%"><b>MARKS</b><br>B row: pitch # (H = hit by pitch)<br>S row: c called · s swing &amp; miss · f foul · x in play<br>L row (location): 1-9 zone box · U up · D down · N in · A away<br>V row: velo (mph)</td>
       <td style="background:#E6E8EB;width:33%"><b>BATTED BALL</b><br>— liner / hit &nbsp; ··· grounder<br>O fly / pop &nbsp; B bunt &nbsp; ➤ hard hit<br> <span style="color:#F47920">●</span> hit <span style="color:#2350D8">●</span> E/FC</td></tr></table>`;
   const usedTypes = [...new Set(abs.flatMap(a=>a.pitches.map(p=>p.t)).filter(Boolean))];
   const zoneKey = `<p style="${F}font-size:8pt;margin:3px 0"><b>ZONE CHART</b> (catcher's view): number = pitch order · ○ ball · ● called strike · dashed ○ foul · ■ swing &amp; miss · ▲ in play · □ HBP · color = pitch: ${usedTypes.map(t=>`<span style="color:${typeCol(t,true)};font-weight:bold">■ ${esc(t)}</span>`).join(" ")}</p>`;
@@ -826,13 +870,15 @@ function reportHtml(g, withImages){
         return `<td align="center" style="background:${isB?"#DCE5FB":"#FDE3CF"};font-weight:bold">${cellCode(p)}</td>`; };
       const last = a.pitches[n-1], isOut = !HITS.includes(a.result) && !isBB(a.result) && a.result!=="Hit by pitch" && a.result!=="Reached on error";
       const extra = n>18 ? ` · Pitches 19+: ${a.pitches.slice(18).map(cellCode).join(" ")}` : "";
+      const hasVelo = a.pitches.some(hasV);
       const img = withImages ? fieldPng(a) : "", zimg = withImages && a.pitches.some(p=>p.l) ? zonePng(a.pitches, a.bats) : "";
       h += `<table ${T}>
-        <tr><td rowspan="4" align="center" style="width:38px">PA<br><span style="font-size:18pt;font-weight:bold">${i+1}</span><br>Inn ${a.inning}</td><td style="width:14px"></td>${cols.map(j=>`<td align="center" style="background:#E6E8EB">${j+1}</td>`).join("")}
-          <td rowspan="5" align="center" style="width:96px">${zimg?`<img src="${zimg}" width="90" height="108">`:""}</td><td rowspan="5" align="center" style="width:100px">${img?`<img src="${img}" width="95" height="76">`:""}</td></tr>
+        <tr><td rowspan="${hasVelo?5:4}" align="center" style="width:38px">PA<br><span style="font-size:18pt;font-weight:bold">${i+1}</span><br>Inn ${a.inning}</td><td style="width:14px"></td>${cols.map(j=>`<td align="center" style="background:#E6E8EB">${j+1}</td>`).join("")}
+          <td rowspan="${hasVelo?6:5}" align="center" style="width:96px">${zimg?`<img src="${zimg}" width="90" height="108">`:""}</td><td rowspan="${hasVelo?6:5}" align="center" style="width:100px">${img?`<img src="${img}" width="95" height="76">`:""}</td></tr>
         <tr><td align="center"><b>B</b></td>${cols.map(j=>cell(j,"B")).join("")}</tr>
         <tr><td align="center"><b>S</b></td>${cols.map(j=>cell(j,"S")).join("")}</tr>
-        <tr><td align="center"><b>L</b></td>${cols.map(j=>{ const p=a.pitches[j]; const lc=p?locCode(p,a.bats):""; return `<td align="center" style="font-size:8pt">${esc(lc)}</td>`; }).join("")}</tr>
+        <tr><td align="center"><b>L</b></td>${cols.map(j=>{ const p=a.pitches[j]; const lc=p?locCode(p,a.bats):""; return `<td align="center" style="font-size:8pt">${esc(lc)}</td>`; }).join("")}</tr>${hasVelo?`
+        <tr><td align="center"><b>V</b></td>${cols.map(j=>{ const p=a.pitches[j]; return `<td align="center" style="font-size:8pt">${p&&hasV(p)?p.v:""}</td>`; }).join("")}</tr>`:""}
         <tr><td colspan="${N+2}" style="font-size:8.5pt">Pitcher: <b>${esc(a.pitcher)}</b> · 1st pitch swing: <b>${a.pitches[0]&&a.pitches[0].swung?"Y":"N"}</b> · Count: <b>${a.final?`${a.final.b}-${a.final.s}`:""}</b>${isOut&&last&&last.t?` · Out pitch: <b>${esc(last.t)}</b>`:""}<br>Result: <b>${esc(resLabel(a))}</b>${extra}</td></tr>
       </table><p style="margin:3px"></p>`;
     });
@@ -977,12 +1023,17 @@ document.addEventListener("click", e=>{
     case "open": openGame(b.dataset.id); break;
     case "delGame": { const gg=S.games[b.dataset.id]; S.confirm={title:"Delete this game?", text:`${fmtDate(gg.date)} vs ${gg.opponent} and all its pitches will be removed. A Google Doc you already saved is not touched.`, yes:"Delete", fn:()=>deleteGame(gg.id)}; render(); break; }
     case "tab": S.tab=b.dataset.t; render(); break;
-    case "type": S.selType = b.dataset.t || null; S.pendingLoc = null; S.modal = "loc"; render(); break;
+    case "type": S.selType = b.dataset.t || null; S.pendingLoc = null; S.pendingVelo = ""; S.modal = "loc"; render(); break;
     case "zoneTap": { try{ const pt=b.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(b.getScreenCTM().inverse());
         S.pendingLoc=[Math.round(Math.max(0,Math.min(300,q.x))), Math.round(Math.max(0,Math.min(330,q.y)))]; }catch(err){} S.modal="outcome"; render(); break; }
     case "skipLoc": S.pendingLoc=null; S.modal="outcome"; render(); break;
     case "backToLoc": S.modal="loc"; render(); break;
-    case "cancelOutcome": S.selType = null; S.pendingLoc = null; S.modal = null; render(); break;
+    case "cancelOutcome": S.selType = null; S.pendingLoc = null; S.pendingVelo = ""; S.modal = null; render(); break;
+    case "veloKey": { const v=S.pendingVelo||"", k=b.dataset.k;
+        if(k==="." ? (v.includes(".")||!v) : (v.includes(".") ? v.split(".")[1].length>=1 : v.length>=3)) break;
+        S.pendingVelo = v + k; render(); break; }
+    case "veloDel": S.pendingVelo = (S.pendingVelo||"").slice(0,-1); render(); break;
+    case "veloSame": S.pendingVelo = b.dataset.v; render(); break;
     case "pitch": logPitch(b.dataset.o); break;
     case "result": if(S.modal==="play"){ S.playPick=b.dataset.r; render(); } else finishAB(b.dataset.r); break;
     case "loc": finishAB(S.playPick, b.dataset.l); break;
