@@ -288,15 +288,19 @@ function gameABs(g, includeCur){
 const vAvg = r => r.vn ? (r.vs/r.vn).toFixed(1) : "–";
 function byType(ps){
   const m = {};
-  ps.forEach(p=>{ const k=p.t||"Not set"; const r = m[k] = m[k]||{n:0,str:0,sw:0,wh:0,inp:0,vs:0,vn:0,vmax:0}; r.n++; if(hasV(p)){ r.vs+=p.v; r.vn++; r.vmax=Math.max(r.vmax,p.v); } if(isStrike(p.o)) r.str++; if(p.swung) r.sw++; if(p.o==="swinging") r.wh++; if(p.o==="inplay") r.inp++; });
+  ps.forEach(p=>{ const k=p.t||"Not set"; const r = m[k] = m[k]||{n:0,str:0,sw:0,wh:0,inp:0,vs:0,vn:0,vmax:0,cs:0,oz:0,ch:0}; r.n++; if(isCSW(p)) r.cs++; if(outZone(p)){ r.oz++; if(p.swung) r.ch++; } if(hasV(p)){ r.vs+=p.v; r.vn++; r.vmax=Math.max(r.vmax,p.v); } if(isStrike(p.o)) r.str++; if(p.swung) r.sw++; if(p.o==="swinging") r.wh++; if(p.o==="inplay") r.inp++; });
   return Object.entries(m).sort((a,b)=>b[1].n-a[1].n);
 }
+// out of the zone = a tapped location outside the 9 boxes; pitches without a location don't count
+const outZone = p => !!p.l && !zoneOf(p.l).zone;
+const isCSW = p => p.o==="called" || p.o==="swinging";
+function chaseOf(ps){ const oz = ps.filter(outZone); return {oz:oz.length, ch:oz.filter(p=>p.swung).length}; }
 function pitcherLine(abs){
   const ps = abs.flatMap(a=>a.pitches), done = abs.filter(a=>a.result);
   const sw = ps.filter(p=>p.swung).length, wh = ps.filter(p=>p.o==="swinging").length;
   return { n:ps.length, str:ps.filter(p=>isStrike(p.o)).length, balls:ps.filter(p=>!isStrike(p.o)).length,
     fps: done.filter(a=>a.pitches[0] && isStrike(a.pitches[0].o)).length, bf:done.length, sw, wh,
-    called: ps.filter(p=>p.o==="called").length,
+    called: ps.filter(p=>p.o==="called").length, csw: ps.filter(isCSW).length, ...chaseOf(ps),
     K: done.filter(a=>isK(a.result)).length, BB: done.filter(a=>isBB(a.result)).length,
     HBP: done.filter(a=>a.result==="Hit by pitch").length, H: done.filter(a=>HITS.includes(a.result)).length, hard: done.filter(a=>a.hard).length, ps };
 }
@@ -305,7 +309,7 @@ function hitterLine(abs){
   const sw = ps.filter(p=>p.swung).length;
   return { pa:done.length, n:ps.length, sw, wh:ps.filter(p=>p.o==="swinging").length, fouls:ps.filter(p=>p.o==="foul").length,
     fpSw: done.filter(a=>a.pitches[0] && a.pitches[0].swung).length,
-    takenStrikes: ps.filter(p=>p.o==="called").length,
+    takenStrikes: ps.filter(p=>p.o==="called").length, ...chaseOf(ps),
     H: done.filter(a=>HITS.includes(a.result)).length, K: done.filter(a=>isK(a.result)).length, BB: done.filter(a=>isBB(a.result)).length, hard: done.filter(a=>a.hard).length, ps, done };
 }
 function seqString(ps){ return ps.map(p=>OUT_CODE[p.o]+(p.t?`(${ABBR[p.t]||p.t})`:"")).join(" "); }
@@ -623,7 +627,7 @@ function scoutLine(g){
   const L = hitterLine(prior);
   const whiffTypes = byType(L.ps.filter(p=>p.o==="swinging")).filter(([k])=>k!=="Not set").map(([k,v])=>`${k} ×${v.n}`).join(", ");
   return `<div class="scout"><b>${esc(g.cur.hitter)}</b> — ${L.pa} PA on file: ${L.done.slice(-6).map(a=>resultTag(a)).join("")}<br>
-    Swing ${pct(L.sw,L.n)} · 1st-pitch swing ${pct(L.fpSw,L.pa)} · Whiff ${pct(L.wh,L.sw)} · ${L.pa?(L.n/L.pa).toFixed(1):"–"} pitches/PA${whiffTypes?` · Misses on: ${esc(whiffTypes)}`:""}${sprayLine(L.done)?` · Hits it to: ${esc(sprayLine(L.done))}`:""}
+    Swing ${pct(L.sw,L.n)} · 1st-pitch swing ${pct(L.fpSw,L.pa)} · Whiff ${pct(L.wh,L.sw)}${L.oz?` · Chase ${pct(L.ch,L.oz)} (${L.ch}/${L.oz})`:""} · ${L.pa?(L.n/L.pa).toFixed(1):"–"} pitches/PA${whiffTypes?` · Misses on: ${esc(whiffTypes)}`:""}${sprayLine(L.done)?` · Hits it to: ${esc(sprayLine(L.done))}`:""}
     <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--blue-lt)">Show how we pitched him (${L.done.length} at-bat${L.done.length===1?"":"s"})</summary>
     ${sprayChart(L.done, 260)}${L.done.slice().reverse().map(a=>abBlock(a, true)).join("")}</details></div>`;
 }
@@ -632,8 +636,9 @@ function statGrid(items){ return `<div class="stats">${items.map(([k,v])=>`<div 
 function typeTable(ps, mode){
   const rows = byType(ps); if(!rows.length) return "";
   const velo = rows.some(([,v])=>v.vn);
-  return `<div class="tblwrap"><table><tr><th>Pitch</th><th>#</th>${velo?"<th>Avg velo</th><th>Top</th>":""}${mode==="p"?"<th>Strike %</th><th>Whiff %</th><th>In play</th>":"<th>Swung</th><th>Missed</th><th>In play</th>"}</tr>${
-    rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td>${velo?`<td>${vAvg(v)}</td><td>${v.vn?v.vmax:"–"}</td>`:""}${mode==="p"?`<td>${pct(v.str,v.n)}</td><td>${pct(v.wh,v.sw)}</td><td>${v.inp}</td>`:`<td>${v.sw}</td><td>${v.wh}</td><td>${v.inp}</td>`}</tr>`).join("")}</table></div>`;
+  return `<div class="tblwrap"><table><tr><th>Pitch</th><th>#</th>${velo?"<th>Avg velo</th><th>Top</th>":""}${mode==="p"?"<th>Strike %</th><th>CSW %</th><th>Whiff %</th><th>Chase %</th><th>In play</th>":"<th>Swung</th><th>Missed</th><th>Chase %</th><th>In play</th>"}</tr>${
+    rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td>${velo?`<td>${vAvg(v)}</td><td>${v.vn?v.vmax:"–"}</td>`:""}${mode==="p"?`<td>${pct(v.str,v.n)}</td><td>${pct(v.cs,v.n)}</td><td>${pct(v.wh,v.sw)}</td><td>${pct(v.ch,v.oz)}</td><td>${v.inp}</td>`:`<td>${v.sw}</td><td>${v.wh}</td><td>${pct(v.ch,v.oz)}</td><td>${v.inp}</td>`}</tr>`).join("")}</table></div>
+    <div class="note" style="margin-top:4px">Chase % counts only pitches with a location${mode==="p"?"; CSW % = called strikes + whiffs ÷ pitches":""}.</div>`;
 }
 function fbVelo(ps){ const v = veloOf(ps.filter(p=>FASTBALLS.includes(p.t))); return v ? [["FB velo avg",v.avg],["FB velo top",v.max]] : []; }
 // fastball velo inning by inning, to see a pitcher tiring; one game at a time
@@ -652,7 +657,7 @@ function pitcherCard(name, abs, extra){
   const L = pitcherLine(abs);
   return `<div class="panel"><div class="card" style="background:transparent;padding:0;margin:0">
     <div class="hd"><h3>${esc(name)}</h3><span class="note">${extra||""}${L.n} pitches · ${L.bf} batters faced</span></div>
-    ${statGrid([["Strikes-Balls",`${L.str}-${L.balls}`],["Strike %",pct(L.str,L.n)],["1st-pitch K %",pct(L.fps,L.bf)],["Whiff %",pct(L.wh,L.sw)],["Called K's",L.called],["K",L.K],["BB",L.BB],["HBP",L.HBP],["Hits",L.H],["Hard hit",L.hard],["Pitches/BF",L.bf?(L.n/L.bf).toFixed(1):"–"]].concat(fbVelo(L.ps)))}
+    ${statGrid([["Strikes-Balls",`${L.str}-${L.balls}`],["Strike %",pct(L.str,L.n)],["1st-pitch K %",pct(L.fps,L.bf)],["Whiff %",pct(L.wh,L.sw)],["CSW %",pct(L.csw,L.n)],["Chase %",pct(L.ch,L.oz)],["Called K's",L.called],["K",L.K],["BB",L.BB],["HBP",L.HBP],["Hits",L.H],["Hard hit",L.hard],["Pitches/BF",L.bf?(L.n/L.bf).toFixed(1):"–"]].concat(fbVelo(L.ps)))}
     ${typeTable(L.ps,"p")}${veloByInning(abs)}${zonePlot(numberAll(abs),"R",260)}</div></div>`;
 }
 function hitterCard(x, g){
@@ -663,7 +668,7 @@ function hitterCard(x, g){
     <div style="margin:6px 0">${L.done.map(a=>resultTag(a)).join("")}</div>
     ${sprayLine(L.done)?`<div class="note">Balls in play went to: <b style="color:var(--chalk)">${esc(sprayLine(L.done))}</b></div>`:""}
     ${sprayChart(L.done, 320)}
-    ${statGrid([["Swing %",pct(L.sw,L.n)],["1st-pitch swing",pct(L.fpSw,L.pa)],["Whiff %",pct(L.wh,L.sw)],["Fouls",L.fouls],["Taken strikes",L.takenStrikes],["Pitches/PA",L.pa?(L.n/L.pa).toFixed(1):"–"],["H",L.H],["K",L.K],["BB",L.BB],["Hard hit",L.hard]])}
+    ${statGrid([["Swing %",pct(L.sw,L.n)],["1st-pitch swing",pct(L.fpSw,L.pa)],["Whiff %",pct(L.wh,L.sw)],["Chase %",pct(L.ch,L.oz)],["Fouls",L.fouls],["Taken strikes",L.takenStrikes],["Pitches/PA",L.pa?(L.n/L.pa).toFixed(1):"–"],["H",L.H],["K",L.K],["BB",L.BB],["Hard hit",L.hard]])}
     ${typeTable(L.ps,"h")}${zonePlot(numberAll(x.abs.filter(a=>a.result)), x.bats, 260)}
     <h2 style="margin-top:12px">Pitch-by-pitch, every at-bat</h2>
     ${L.done.map(a=>abBlock(a, !g)).join("")}
@@ -839,16 +844,16 @@ function reportHtml(g, withImages){
     <p style="${F}font-size:11pt;margin:2px 0 8px 0"><b>Date:</b> ${esc(fmtDate(g.date))} &nbsp;&nbsp; <b>Opponent:</b> ${opp} &nbsp;&nbsp; <b>Site:</b> ${esc(g.site)} &nbsp;&nbsp; <b>Status:</b> ${g.status==="final"?"Final":"In progress"}</p>
     <hr style="border:0;border-top:3px solid #F47920">
     <p style="${F}font-size:12pt;font-weight:bold;color:#F47920;margin:10px 0 4px 0">STAFF SUMMARY</p>
-    <table ${T}><tr>${["Pitcher","Pitches","Strikes-Balls","Strike %","1st-pitch strike %","Whiff %","BF","K","BB","HBP","H","Hard hit","Pitches/BF"].map(th).join("")}</tr>`;
+    <table ${T}><tr>${["Pitcher","Pitches","Strikes-Balls","Strike %","1st-pitch strike %","CSW %","Whiff %","Chase %","BF","K","BB","HBP","H","Hard hit","Pitches/BF"].map(th).join("")}</tr>`;
   const pg = groupPitchers(abs);
-  const pRow = (name, L, bold) => `<tr style="${bold?"background:#E6E8EB;font-weight:bold":""}"><td>${name}</td><td align="center">${L.n}</td><td align="center">${L.str}-${L.balls}</td><td align="center">${pct(L.str,L.n)}</td><td align="center">${pct(L.fps,L.bf)}</td><td align="center">${pct(L.wh,L.sw)}</td><td align="center">${L.bf}</td><td align="center">${L.K}</td><td align="center">${L.BB}</td><td align="center">${L.HBP}</td><td align="center">${L.H}</td><td align="center">${L.hard}</td><td align="center">${L.bf?(L.n/L.bf).toFixed(1):"–"}</td></tr>`;
+  const pRow = (name, L, bold) => `<tr style="${bold?"background:#E6E8EB;font-weight:bold":""}"><td>${name}</td><td align="center">${L.n}</td><td align="center">${L.str}-${L.balls}</td><td align="center">${pct(L.str,L.n)}</td><td align="center">${pct(L.fps,L.bf)}</td><td align="center">${pct(L.csw,L.n)}</td><td align="center">${pct(L.wh,L.sw)}</td><td align="center">${pct(L.ch,L.oz)}</td><td align="center">${L.bf}</td><td align="center">${L.K}</td><td align="center">${L.BB}</td><td align="center">${L.HBP}</td><td align="center">${L.H}</td><td align="center">${L.hard}</td><td align="center">${L.bf?(L.n/L.bf).toFixed(1):"–"}</td></tr>`;
   pg.forEach(([p,list])=>{ h += pRow(`<b>${esc(p)}</b>`, pitcherLine(list)); });
   if(pg.length>1) h += pRow("TEAM TOTAL", total, true);
   h += `</table>`;
   pg.forEach(([p,list])=>{ const L=pitcherLine(list), rows=byType(L.ps); if(!rows.length) return;
     h += `<p style="${F}font-size:11pt;font-weight:bold;margin:12px 0 4px 0">${esc(p)} <span style="color:#F47920">— by pitch type</span> <span style="font-weight:normal;font-size:9pt">(${L.n} pitches · ${L.bf} BF · ${L.K} K · ${L.BB} BB)</span></p>
-    <table ${T}><tr>${["Pitch","Thrown","Usage","Avg velo","Top velo","Strike %","Swings","Whiffs","Whiff %","In play"].map(th).join("")}</tr>${
-      rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td align="center">${v.n}</td><td align="center">${pct(v.n,L.n)}</td><td align="center">${vAvg(v)}</td><td align="center">${v.vn?v.vmax:"–"}</td><td align="center">${pct(v.str,v.n)}</td><td align="center">${v.sw}</td><td align="center">${v.wh}</td><td align="center">${pct(v.wh,v.sw)}</td><td align="center">${v.inp}</td></tr>`).join("")}</table>`; });
+    <table ${T}><tr>${["Pitch","Thrown","Usage","Avg velo","Top velo","Strike %","CSW %","Swings","Whiffs","Whiff %","Chase %","In play"].map(th).join("")}</tr>${
+      rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td align="center">${v.n}</td><td align="center">${pct(v.n,L.n)}</td><td align="center">${vAvg(v)}</td><td align="center">${v.vn?v.vmax:"–"}</td><td align="center">${pct(v.str,v.n)}</td><td align="center">${pct(v.cs,v.n)}</td><td align="center">${v.sw}</td><td align="center">${v.wh}</td><td align="center">${pct(v.wh,v.sw)}</td><td align="center">${pct(v.ch,v.oz)}</td><td align="center">${v.inp}</td></tr>`).join("")}</table>`; });
   // ---------- hitter charts ----------
   const legend = `<table ${T}><tr>
       <td style="background:#E6E8EB;width:34%"><b>PITCH #</b><br>1-FB · 2-CB · 3-SL<br>4-CH · 5-SPL · 6-Other</td>
@@ -888,7 +893,7 @@ function reportHtml(g, withImages){
     const data = {
       holes: cnt(L.ps.filter(p=>p.o==="swinging"&&p.t).map(p=>p.t)) && "Swung through: " + cnt(L.ps.filter(p=>p.o==="swinging"&&p.t).map(p=>p.t)),
       outPitch: (()=>{ const t=L.done.filter(a=>!HITS.includes(a.result)&&!isBB(a.result)&&a.result!=="Hit by pitch"&&a.result!=="Reached on error").map(a=>a.pitches[a.pitches.length-1]).filter(p=>p&&p.t).map(p=>p.t); return t.length?"Got him out with: "+cnt(t):""; })(),
-      chases: "",
+      chases: L.oz ? `Chased ${L.ch} of ${L.oz} out of the zone (${pct(L.ch,L.oz)})` + (L.ch ? ` · on: ${cnt(L.ps.filter(p=>outZone(p)&&p.swung).map(p=>p.t||"Not set"))}` : "") : "",
       avoid: (()=>{ const t=L.done.filter(a=>HITS.includes(a.result)).map(a=>a.pitches[a.pitches.length-1]).filter(p=>p&&p.t).map(p=>p.t); return t.length?"Hits off: "+cnt(t):""; })(),
       approach: `1st-pitch swing ${L.fpSw}/${L.pa} PA · Swing ${pct(L.sw,L.n)} · Whiff ${pct(L.wh,L.sw)} · ${L.pa?(L.n/L.pa).toFixed(1):"–"} pitches/PA · ${L.fouls} fouls · ${L.hard} hard hit`,
       other: sprayLine(L.done) && "Balls in play: " + sprayLine(L.done)
