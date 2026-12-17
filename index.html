@@ -906,7 +906,8 @@ function reportHtml(g, withImages){
       other: sprayLine(L.done) && "Balls in play: " + sprayLine(L.done)
     };
     const nc = ([k,label]) => `<td style="width:50%;vertical-align:top;height:60px"><b>${label.toUpperCase()}</b><br>${esc(notes[k]||"")}${data[k]?`<br><span style="color:#5A6690;font-style:italic">${esc(data[k])}</span>`:""}</td>`;
-    h += `<p style="${F}font-size:14pt;font-weight:bold;margin:8px 0 2px 0">SCOUTING NOTES</p><hr style="border:0;border-top:2px solid #000">
+    // notes start on their own page (marker becomes a real page break in addPageBreaks), with the hitter named
+    h += `<p style="font-size:1pt;color:#FFFFFF;margin:0">${PB_MARK}</p><p style="${F}font-size:14pt;font-weight:bold;margin:8px 0 2px 0">SCOUTING NOTES <span style="color:#2A4088">— ${esc(who.name||x.name)}${who.no?` #${esc(who.no)}`:""}</span></p><p style="${F}font-size:10pt;margin:0 0 4px 0"><b>Date:</b> ${esc(fmtDate(g.date))} &nbsp;&nbsp; <b>Opponent:</b> ${opp} &nbsp;&nbsp; <b>Bats:</b> ${esc(x.bats||"")}</p><hr style="border:0;border-top:2px solid #000">
       <table ${T}>${[0,2,4].map(i=>`<tr>${nc(NOTE_FIELDS[i])}${nc(NOTE_FIELDS[i+1])}</tr>`).join("")}</table>`;
   });
   return h + `</body></html>`;
