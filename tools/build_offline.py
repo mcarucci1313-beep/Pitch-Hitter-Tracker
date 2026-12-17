@@ -10,7 +10,7 @@ import hashlib, json, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = (root / "index.html").read_text(encoding="utf-8")
 docs = root / "docs"
-version = hashlib.sha256(src.encode()).hexdigest()[:12]
+version = hashlib.sha256(src.encode() + pathlib.Path(__file__).read_bytes()).hexdigest()[:12]  # changes when the app or this build changes
 
 head_add = """<meta name="theme-color" content="#081029">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,10 +21,27 @@ head_add = """<meta name="theme-color" content="#081029">
 <link rel="manifest" href="manifest.webmanifest">
 <script>window.PT_OFFLINE = true;</script>
 </head>"""
-sw_reg = """<script>
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+sw_reg = """<div id="offlineStatus" role="status" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;padding:10px 16px;border-radius:999px;font:600 14px Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4);display:none"></div>
+<script>
+{ // tells the person when this device has its own copy, so they know it is safe to go offline
+  const el = document.getElementById("offlineStatus"), CACHE = "pitch-tracker-__VERSION__";
+  const show = (txt, ok, hideAfter) => { el.textContent = txt; el.style.display = "block";
+    el.style.background = ok ? "#E8641B" : "#2A4088"; el.style.color = ok ? "#081029" : "#fff";
+    clearTimeout(show.t); if (hideAfter) show.t = setTimeout(() => el.style.display = "none", hideAfter); };
+  const ready = async () => { try { const c = await caches.open(CACHE); return !!(await c.match("index.html")); } catch (e) { return false; } };
+  if (!("serviceWorker" in navigator)) show("This browser can't save the app for offline use. Use Safari (iPhone/iPad) or Chrome (Android).", false);
+  else {
+    ready().then(ok => {
+      if (ok) { show("\u2713 Ready to use offline", true, 2500); return; }
+      if (!navigator.onLine) { show("Not saved for offline yet. Connect to the internet and open the app again.", false); return; }
+      show("Getting ready to work offline\u2026 keep the internet on", false);
+      const poll = setInterval(async () => { if (await ready()) { clearInterval(poll); show("\u2713 Ready to use offline \u2014 you can turn off the internet", true, 6000); } }, 700);
+    });
+    navigator.serviceWorker.register("sw.js").catch(() => show("Couldn't set up offline use. Reload the page with internet on.", false));
+  }
+}
 </script>
-</body>"""
+</body>""".replace("__VERSION__", version)
 # the page's own </head> is the first one; its </body> is the last (the Google Doc code has these tags in strings)
 assert "</head>" in src and src.rstrip().endswith("</html>")
 out = src.replace("</head>", head_add, 1)
