@@ -22,6 +22,10 @@ Game data lives in the artifact database, not in this repo (the repo is public).
 ## Working on it
 - Open `index.html` directly in a browser to test (runs in local mode).
 - To publish changes back to the artifact, republish `index.html` to the slug above.
+- **After any change to `index.html`, run `python3 tools/build_offline.py`** and commit `docs/`. That folder is
+  the offline iPad app served by GitHub Pages (main branch, /docs): index.html with `PT_OFFLINE = true`, a
+  manifest, icons, and a service worker (cache name = hash of index.html, so iPads pick up updates).
+  Never edit `docs/index.html` by hand.
 - Colors match the tiger logo (`assets/logo.png`): orange #E8641B, blue #2A4088, white, on deep
   navy grounds (#081029 / #101B45 / #192659). Lighter blue #6F8BE8 is used where blue sits on navy charts.
 - The tiger head is embedded as base64 in `LOGO` (header, tab icon) and `LOGO_SM` (Google Doc header),
