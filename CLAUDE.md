@@ -22,4 +22,7 @@ Game data lives in the artifact database, not in this repo (the repo is public).
 ## Working on it
 - Open `index.html` directly in a browser to test (runs in local mode).
 - To publish changes back to the artifact, republish `index.html` to the slug above.
-- Colors are Savannah State: orange #F47920, royal blue #2350D8, greys, black, white.
+- Colors match the tiger logo (`assets/logo.png`): orange #E8641B, blue #2A4088, white, on deep
+  navy grounds (#081029 / #101B45 / #192659). Lighter blue #6F8BE8 is used where blue sits on navy charts.
+- The tiger head is embedded as base64 in `LOGO` (header, tab icon) and `LOGO_SM` (Google Doc header),
+  so the page stays one self-contained file that also works offline.
